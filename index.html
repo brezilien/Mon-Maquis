@@ -1059,11 +1059,11 @@ function copyWaveLink(){
   };
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(WAVE_PAYMENT_URL).then(done,fallback);}else{fallback();}
 }
-function waveCheckoutHTML(amount){
+function waveCheckoutHTML(amount,small){
   return `<div style="margin:14px 0 4px;padding:14px;background:#effaff;border:1px solid #b6e8fa;border-radius:16px;text-align:center">
     <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px"><img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:30px;height:30px;border-radius:50%;object-fit:cover"><strong style="color:#087fbd;font-size:15px">Paiement Wave</strong></div>
     <div style="font-size:12px;color:#345;margin-bottom:10px">Fais scanner ce QR code par le client avec son application Wave</div>
-    <div style="display:inline-block;background:#fff;padding:10px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)"><img src="${WAVE_QR_IMAGE}" alt="QR code de paiement Wave" style="display:block;width:min(66vw,260px);height:auto;image-rendering:pixelated"></div>
+    <div style="display:inline-block;background:#fff;padding:10px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)"><img src="${WAVE_QR_IMAGE}" alt="QR code de paiement Wave" style="display:block;width:${small?'min(52vw,200px)':'min(66vw,260px)'};height:auto;image-rendering:pixelated"></div>
     ${amount==null?'<div style="font-size:11px;color:#456;margin-top:10px">Le client saisit le montant dans Wave. Vérifie la réception sur ton téléphone.</div>':`<div style="font-size:12px;font-weight:700;color:#087fbd;margin-top:10px">Montant à payer : ${money(amount)}</div>
     <div style="font-size:11px;color:#456;margin-top:4px">Le client saisit ce montant dans Wave. Vérifie la réception sur ton téléphone avant de valider.</div>`}
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px">
@@ -1573,8 +1573,14 @@ function confirmCreditPaid(id){
   const sale=(db.sales||[]).find(x=>String(x.id)===String(id));
   if(!sale || sale.payment!=='Crédit' || sale.creditPaid===true) return;
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Confirmer le paiement ?</div>
-    <div style="font-size:14px"><b>${esc(sale.debtorName||'Client sans nom')}</b><br>${money(creditRemaining(sale))}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div style="font-size:14px;min-width:0"><b>${esc(sale.debtorName||'Client sans nom')}</b><br>${money(creditRemaining(sale))}</div>
+      <button type="button" id="cc-wave" aria-label="Payer par Wave" title="Payer par Wave" style="flex:0 0 auto;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid #08a9e6;background:#fff;display:grid;place-items:center;overflow:hidden"><img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:36px;height:36px;border-radius:50%;object-fit:cover"></button>
+    </div>
+    <div id="cc-wave-box" style="display:none;margin-top:8px">${waveCheckoutHTML(creditRemaining(sale),true)}</div>
     ${ovButtons('OK')}`);
+  const wb=ov.querySelector('#cc-wave'), box=ov.querySelector('#cc-wave-box');
+  wb.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'block':'none'; wb.style.background=open?'#e0f6ff':'#fff'; if(open) try{box.scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){} };
   ov.querySelector('#credit-confirm-ok').onclick=()=>{ov.remove();markCreditPaid(id);};
 }
 /* ---------- Boîte « Crédits en attente » ---------- */
@@ -2408,7 +2414,8 @@ function pdfText(t){
   s = s.replace(/[  ]/g, ' ').replace(/[^\x20-\xff]/g, '');
   return s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 }
-function buildPDF(pages){
+function buildPDF(pages, pw, ph){
+  pw = pw || 595; ph = ph || 842;
   const parts = [], offs = [];
   let len = 0;
   const push = s => { parts.push(s); len += s.length; };
@@ -2423,7 +2430,7 @@ function buildPDF(pages){
   pages.forEach((ops, i) => {
     const stream = ops.join('\n');
     obj(6 + i*2, '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
-    obj(7 + i*2, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ' + (6 + i*2) + ' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>');
+    obj(7 + i*2, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Contents ' + (6 + i*2) + ' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>');
   });
   const xref = len;
   let x = 'xref\n0 ' + (objCount + 1) + '\n0000000000 65535 f \n';
@@ -2484,14 +2491,15 @@ function makeBilanPDF(per){
   pages.forEach((p, i) => p.push('0.5 g BT /F1 8 Tf 40 28 Td (Page ' + (i+1) + ' / ' + pages.length + ') Tj ET'));
   return buildPDF(pages);
 }
-async function deliverBlob(blob, name, mime){
+async function deliverBlob(blob, name, mime, title){
+  title = title || 'Bilan prêt';
   try{
     const file = new File([blob], name, {type:mime});
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); return; }
   }catch(e){ if(e && e.name === 'AbortError') return; }
   const url = URL.createObjectURL(blob);
   const inFrame = (() => { try{ return window.self !== window.top; }catch(e){ return true; } })();
-  const ov = openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">📄 Bilan prêt</div>
+  const ov = openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">📄 ${esc(title)}</div>
     <div class="s" style="margin-bottom:12px">${inFrame ? 'Tu es dans un aperçu : ouvre l’application dans Chrome ou Safari pour pouvoir télécharger le PDF.' : 'Appuie pour enregistrer le fichier.'}</div>
     <a id="pdf-dl" href="${url}" download="${esc(name)}" style="display:block;box-sizing:border-box;width:100%;padding:13px;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800;font-size:15px;text-decoration:none">⬇️ Télécharger le PDF</a>
     <a href="${url}" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:13px;border-radius:12px;background:#102b55;color:#fff;font-weight:800;font-size:15px;text-decoration:none">👁️ Ouvrir le PDF</a>
@@ -3558,7 +3566,59 @@ function openReceipt(id){
   const btn=(act,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="flex:1;padding:11px 6px;border-radius:10px;border:1px solid ${br};background:${bg};color:${fg};font-weight:800;font-size:13px">${label}</button>`;
   modal(`<div class="sheet-h"><h2>🧾 Reçu</h2><button data-act="close">✕</button></div>
     <pre id="receipt-pre" style="margin:0 0 12px;padding:14px;background:#fff;border:1px dashed #94a3b8;border-radius:12px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5;white-space:pre-wrap;color:#142b45">${esc(txt)}</pre>
-    <div style="display:flex;gap:8px">${btn('receiptshare','📤 Partager','#15803d','#fff','#15803d')}${btn('receiptcopy','📋 Copier','#fff','#15803d','#15803d')}${btn('receiptprint','🖨️ Imprimer','#fff','#475569','#94a3b8')}</div>`);
+    <div style="display:flex;gap:8px">${btn('receiptshare','📤 Partager (PDF)','#15803d','#fff','#15803d')}${btn('receiptcopy','📋 Copier','#fff','#15803d','#15803d')}${btn('receiptprint','🖨️ Imprimer','#fff','#475569','#94a3b8')}</div>`);
+}
+function makeReceiptPDF(s){
+  const W=300, M=22, CH=6, LINE=14; /* Courier 10 pt : 6 pt par caractère */
+  const maxc=Math.floor((W-2*M)/CH);
+  const clean=t=>String(t==null?'':t).replace(/[’‘]/g,"'").replace(/[·−–—]/g,'-').replace(/→/g,'->').replace(/[  ]/g,' ').replace(/[^\x20-\xff]/g,'');
+  const lines=[]; /* {t, bold, size, center, dash, gap} */
+  const L=(t,o)=>lines.push(Object.assign({t:clean(t)},o||{}));
+  const d=new Date(s.date);
+  L(db.settings.shopName||'Ma Boutique',{bold:true,size:16,center:true});
+  L('Recu de vente',{center:true,size:10});
+  L(d.toLocaleDateString('fr-FR')+' a '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),{center:true,size:9});
+  L('',{dash:true});
+  (s.items||[]).forEach(i=>{
+    const q=Math.max(0,Number(i.qty)||0), tot=money((Number(i.price)||0)*q);
+    const name=clean(q+' x '+i.name);
+    const right=clean(tot);
+    const room=maxc-right.length-1;
+    L((name.length>room?name.slice(0,room-1)+'.':name).padEnd(room)+' '+right);
+    L('   '+clean(money(i.price))+' l\'unite',{size:8,gray:true});
+  });
+  L('',{dash:true});
+  const tot=clean(money(s.total));
+  L('TOTAL',{bold:true,size:11,total:tot});
+  L('Paiement : '+(s.payment==='Mobile Money'?'Wave':(s.payment||'Especes')));
+  if(s.payment==='Crédit'||s.payment==='Credit'){
+    if(s.debtorName) L('Client : '+s.debtorName);
+    const rem=creditRemaining(s); L(rem>0?'Reste a payer : '+money(rem):'Credit regle');
+  }
+  L('',{gap:true});
+  L('Merci pour votre confiance !',{center:true,bold:true,size:10});
+  const H=Math.max(200, 40+lines.reduce((n,l)=>n+(l.size&&l.size>12?24:l.gap?10:LINE),0)+20);
+  const ops=[]; let y=H-36;
+  lines.forEach(l=>{
+    const size=l.size||10;
+    if(l.dash){ ops.push('0.6 G [3 3] 0 d '+M+' '+(y+4)+' m '+(W-M)+' '+(y+4)+' l S [] 0 d'); y-=LINE; return; }
+    if(l.gap){ y-=10; return; }
+    if(l.total){
+      ops.push('0 g BT /F2 11 Tf '+M+' '+y.toFixed(1)+' Td ('+pdfText(l.t)+') Tj ET');
+      const w=11*0.56*l.total.length;
+      ops.push('0 g BT /F2 11 Tf '+(W-M-w).toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfText(l.total)+') Tj ET');
+      y-=LINE+4; return;
+    }
+    if(l.t){
+      const font=l.bold?(l.mono?'F3':'F2'):(l.mono?'F3':'F3');
+      const f=l.bold&&!l.mono?'F2':'F3';
+      const w=f==='F3'?CH*size/10*l.t.length:size*(size>12?0.54:0.48)*l.t.length;
+      const x=l.center?Math.max(M,(W-w)/2):M;
+      ops.push((l.gray?'0.4 g':'0 g')+' BT /'+f+' '+size+' Tf '+x.toFixed(1)+' '+y.toFixed(1)+' Td ('+pdfText(l.t)+') Tj ET');
+    }
+    y-=(size>12?24:LINE);
+  });
+  return buildPDF([ops],W,H);
 }
 function receiptCopy(id){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id)); if(!s) return;
@@ -3568,9 +3628,9 @@ function receiptCopy(id){
 }
 function receiptShare(id){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id)); if(!s) return;
-  const t=receiptText(s);
-  if(navigator.share){ navigator.share({title:'Reçu',text:t}).catch(e=>{ if(!e||e.name!=='AbortError') receiptCopy(id); }); }
-  else receiptCopy(id);
+  const d=new Date(s.date), stamp=d.toISOString().slice(0,10);
+  try{ deliverBlob(makeReceiptPDF(s),'recu-'+stamp+'-'+String(s.id).slice(-4)+'.pdf','application/pdf','Reçu prêt'); }
+  catch(e){ console.warn(e); const t=receiptText(s); if(navigator.share) navigator.share({title:'Reçu',text:t}).catch(()=>{}); else receiptCopy(id); }
 }
 function receiptPrint(id){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id)); if(!s) return;
