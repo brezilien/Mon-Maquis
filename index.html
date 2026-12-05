@@ -2076,28 +2076,45 @@ document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.c
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
-  if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+  if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
   let checking=false;
-  async function checkUpdate(){
-    if(checking||!navigator.onLine) return; checking=true;
-    try{
-      const r=await fetch(location.pathname,{cache:'no-store'}); if(!r.ok) return;
-      const t=await r.text(); let h=0; for(let i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0;}
-      const mine=sessionStorage.getItem('mm_ver');
-      if(!mine){ sessionStorage.setItem('mm_ver',String(h)); return; }
-      if(mine!==String(h) && !document.getElementById('upd-bar')){
-        const bar=document.createElement('div'); bar.id='upd-bar';
-        bar.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:9000;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#102b55;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);font-weight:800;font-size:14px';
-        bar.innerHTML='<span style="flex:1">🔄 Nouvelle version disponible</span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">Actualiser</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
-        document.body.appendChild(bar);
-        bar.querySelector('#upd-go').onclick=()=>{ try{saveDB();}catch(e){} sessionStorage.removeItem('mm_ver'); location.reload(); };
-        bar.querySelector('#upd-no').onclick=()=>bar.remove();
-      }
-    }catch(e){} finally{ checking=false; }
+  const hashOf=t=>{let h=0;for(let i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0;}return String(h);};
+  function showBar(){
+    if(document.getElementById('upd-bar')) return;
+    const bar=document.createElement('div'); bar.id='upd-bar';
+    bar.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#102b55;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);font-weight:800;font-size:14px';
+    bar.innerHTML='<span style="flex:1">🔄 Nouvelle version disponible</span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">Actualiser</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#upd-go').onclick=reloadNow;
+    bar.querySelector('#upd-no').onclick=()=>bar.remove();
   }
-  window.addEventListener('load',()=>setTimeout(checkUpdate,3000));
+  function reloadNow(){
+    try{saveDB();}catch(e){}
+    try{sessionStorage.removeItem('mm_ver');}catch(e){}
+    const go=()=>{ const u=new URL(location.href); u.searchParams.set('v',Date.now()); location.replace(u.toString()); };
+    if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistration().then(r=>r?r.unregister():0).catch(()=>{}).then(()=>('caches' in window?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0)).catch(()=>{}).then(go); } else go();
+  }
+  /* manual=true : bouton « Rechercher une mise à jour » */
+  async function checkUpdate(manual){
+    if(checking) return; if(!navigator.onLine){ if(manual===true) toast('Pas de connexion internet'); return; }
+    checking=true;
+    try{
+      const path=location.pathname.endsWith('/')||location.pathname.endsWith('.html')?location.pathname:location.pathname+'/';
+      const r=await fetch(path+'?_='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+      const h=hashOf(await r.text());
+      const mine=sessionStorage.getItem('mm_ver');
+      if(!mine){ sessionStorage.setItem('mm_ver',h); if(manual===true) toast('✅ Application à jour'); return; }
+      if(mine!==h){ showBar(); if(manual===true) reloadNow(); }
+      else if(manual===true) toast('✅ Application à jour');
+    }catch(e){ if(manual===true) toast('Vérification impossible'); } finally{ checking=false; }
+  }
+  window.mmCheckUpdate=checkUpdate;
+  window.addEventListener('load',()=>setTimeout(checkUpdate,2000));
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
-  setInterval(checkUpdate,10*60*1000);
+  window.addEventListener('pageshow',()=>checkUpdate());
+  window.addEventListener('focus',()=>checkUpdate());
+  window.addEventListener('online',()=>checkUpdate());
+  setInterval(checkUpdate,3*60*1000);
 })();
 /* Filets de sécurité : certains téléphones/navigateurs ne signalent pas la veille → on détecte aussi la perte de focus, le gel de page et les "sauts de temps" */
 let lastTick=Date.now();
@@ -3636,6 +3653,7 @@ function openSettings(){
       </select>
     </label>
     <button class="btn primary full" data-act="savesettings">Enregistrer</button>
+    <button class="btn full" data-act="checkupdate" style="margin-top:8px">🔄 Rechercher une mise à jour</button>
   `);
 }
 
@@ -3914,6 +3932,7 @@ document.addEventListener('click', e => {
         db.meta=db.meta||{}; db.meta.snoozeUntil=new Date(Date.now()+4*3600*1000).toISOString();
         saveDB(); render(); break;
       case 'delsale':      deleteSale(id); break;
+      case 'checkupdate':  if(window.mmCheckUpdate) mmCheckUpdate(true); else toast('Mise à jour automatique : disponible depuis le lien web'); break;
       case 'cancelsale':   cancelSale(id); break;
       case 'lowlist':      openLowStock(); break;
       case 'receipt':      openReceipt(id); break;
