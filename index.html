@@ -1357,11 +1357,6 @@ function renderSell(){
     <div class="sub">${d.toLocaleDateString('fr-FR',{weekday:'long', day:'numeric', month:'long'})}</div>
     ${lowStockBoxHTML(true)}
     <section style="margin-top:18px">
-      <button type="button" data-act="mixopen" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:14px;border:0;border-radius:16px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 4px 14px rgba(16,43,85,.25)">
-        <span style="font-size:30px">📦</span>
-        <span style="flex:1"><span style="display:block;font-size:16px;font-weight:800">Casier mixte</span><span style="display:block;font-size:12px;opacity:.85;margin-top:2px">Plusieurs produits dans un même casier</span></span>
-        <span style="font-size:22px;opacity:.9">›</span>
-      </button>
       <input class="search" id="search" placeholder="🔍 Rechercher un produit" value="${esc(searchTerm)}">
       <div id="sellgrid">${gridHTML()}</div>
       <div id="cartzone">${cartbarHTML()}</div>
