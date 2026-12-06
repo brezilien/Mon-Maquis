@@ -792,9 +792,16 @@ input,select,textarea{font-size:16px!important}
 #upd-bar #upd-go:active{transform:scale(.9);animation:none}
 #upd-bar .upd-heart{display:inline-block;animation:updSpin 2.2s ease-in-out infinite}
 @keyframes waveBeat{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.12)}65%{transform:scale(1)}}
-#cc-wave img{animation:waveBeat 1.4s ease-in-out infinite}
+#cc-wave img,#wave-pay-btn img{animation:waveBeat 1.4s ease-in-out infinite}
+@keyframes backNudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-5px)}}
+.back-debtor-btn{transition:transform .12s ease,filter .12s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
+.back-debtor-btn .back-arrow{display:inline-block;animation:backNudge 1.2s ease-in-out infinite}
+.back-debtor-btn:active{transform:scale(.9);filter:brightness(.92);box-shadow:inset 0 3px 8px rgba(0,0,0,.2)}
+.back-debtor-btn:active .back-arrow{animation:none;transform:translateX(-8px)}
+@media(prefers-reduced-motion:reduce){.back-debtor-btn .back-arrow{animation:none}}
+#wave-pay-btn:active{transform:scale(.94)}
 #cc-wave:active{transform:scale(.94)}
-@media(prefers-reduced-motion:reduce){#upd-bar,#upd-bar #upd-go,#upd-bar .upd-heart,#cc-wave img{animation:none}}
+@media(prefers-reduced-motion:reduce){#upd-bar,#upd-bar #upd-go,#upd-bar .upd-heart,#cc-wave img,#wave-pay-btn img{animation:none}}
 /* Boutons des écrans de verrouillage / fermé / reprise : enfoncement, rebond et pulsation */
 #lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button{transition:transform .12s ease,filter .12s ease,opacity .12s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #lockscreen button:not(.pinkey).pressed,#closedscreen button.pressed,#idlescreen button.pressed{transform:scale(.9)!important;filter:brightness(.8);box-shadow:inset 0 3px 8px rgba(0,0,0,.3)}
@@ -1272,6 +1279,7 @@ function render(){
     applyHistoryProductPalettes();
   }
   animateRenderedContent();
+  refreshDebtorWindowIfOpen();
 
   if(tabTransition){
     v.classList.remove('tab-enter');
@@ -1357,11 +1365,17 @@ function renderSell(){
     <div class="sub">${d.toLocaleDateString('fr-FR',{weekday:'long', day:'numeric', month:'long'})}</div>
     ${lowStockBoxHTML(true)}
     <section style="margin-top:18px">
-      <button type="button" data-act="mixopen" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:14px;border:0;border-radius:16px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 4px 14px rgba(16,43,85,.25)">
-        <span style="font-size:30px">📦</span>
-        <span style="flex:1"><span style="display:block;font-size:16px;font-weight:800">Casier mixte</span><span style="display:block;font-size:12px;opacity:.85;margin-top:2px">Plusieurs produits dans un même casier</span></span>
-        <span style="font-size:22px;opacity:.9">›</span>
-      </button>
+      <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px">
+        <button type="button" data-act="mixopen" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:14px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(16,43,85,.25)">
+          <span style="font-size:22px">📦</span>
+          <span style="flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.15">Casier mixte</span>
+          <span style="font-size:18px;opacity:.9">›</span>
+        </button>
+        <button type="button" data-act="wavepay" id="wave-pay-btn" aria-label="Payer avec Wave : ouvrir le QR code" style="flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 12px;border:2px solid #08a9e6;border-radius:14px;background:#fff;color:#087fbd;font-weight:900;font-size:14px;line-height:1.1;white-space:nowrap">
+          <span>Payer 👉🏽 ici</span>
+          <img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:34px;height:34px;border-radius:50%;object-fit:cover">
+        </button>
+      </div>
       <input class="search" id="search" placeholder="🔍 Rechercher un produit" value="${esc(searchTerm)}">
       <div id="sellgrid">${gridHTML()}</div>
       <div id="cartzone">${cartbarHTML()}</div>
@@ -1565,7 +1579,7 @@ function openPartialPay(id){
     ov.remove(); addCreditPayment(id,v);
   };
 }
-function openEditDebtor(id){
+function openEditDebtor(id,all){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id));
   if(!s) return;
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:10px">Modifier le nom du créancier</div>
@@ -1577,7 +1591,9 @@ function openEditDebtor(id){
   const go=()=>{
     const v=inp.value.trim();
     if(!v) return ovError(ov,'Saisis le nom du client');
-    s.debtorName=v; saveDB(); ov.remove(); render(); refreshDetailIfOpen(id); toast('✓ Nom modifié');
+    if(all){ const k=debtorKey(s.debtorName); (db.sales||[]).forEach(x=>{ if(x.payment==='Crédit' && debtorKey(x.debtorName)===k) x.debtorName=v; }); if(currentDebtorKey===k) currentDebtorKey=debtorKey(v); }
+    else s.debtorName=v;
+    saveDB(); ov.remove(); render(); refreshDetailIfOpen(id); toast('✓ Nom modifié'+(all?' sur toutes ses factures':''));
   };
   ov.querySelector('#credit-confirm-ok').onclick=go;
   inp.addEventListener('keydown',e=>{if(e.key==='Enter') go();});
@@ -1597,34 +1613,110 @@ function confirmCreditPaid(id){
   ov.querySelector('#credit-confirm-ok').onclick=()=>{ov.remove();markCreditPaid(id);};
 }
 /* ---------- Boîte « Crédits en attente » ---------- */
+
+/* ---------- Regroupement par jour / par créancier ---------- */
+function dayLabelFR(iso){
+  const d=new Date(iso); if(Number.isNaN(d.getTime())) return 'Date inconnue';
+  const key=localDay(iso), today=new Date(), yest=new Date(); yest.setDate(today.getDate()-1);
+  const full=d.toLocaleDateString('fr-FR');
+  if(key===localDay(today.toISOString())) return "Aujourd'hui · "+full;
+  if(key===localDay(yest.toISOString())) return 'Hier · '+full;
+  const w=d.toLocaleDateString('fr-FR',{weekday:'long'});
+  return w.charAt(0).toUpperCase()+w.slice(1)+' · '+full;
+}
+/* sales : liste déjà triée (récent -> ancien). renderFn(s) -> html. opts.pendingFirst : crédits impayés en haut de chaque jour */
+function groupByDay(sales, renderFn, opts){
+  opts=opts||{};
+  const groups=[]; const idx={};
+  sales.forEach(s=>{
+    const iso=s.date||s.createdAt||''; const key=localDay(iso)||'inconnu';
+    if(!(key in idx)){ idx[key]=groups.length; groups.push({key,iso,list:[]}); }
+    groups[idx[key]].list.push(s);
+  });
+  return groups.map(g=>{
+    let list=g.list;
+    if(opts.pendingFirst) list=list.filter(s=>creditRemaining(s)>0).concat(list.filter(s=>!(creditRemaining(s)>0)));
+    const total=list.reduce((n,s)=>n+(Number(s.total)||0),0);
+    return `<section class="sales-day-group" data-day="${esc(g.key)}" style="margin:14px 0 4px">
+      <div class="sales-day-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:#102b55;color:#fff;font-size:13px;font-weight:800;position:sticky;top:0;z-index:2">
+        <span style="min-width:0;overflow-wrap:anywhere">📅 ${esc(dayLabelFR(g.iso))}</span>
+        <span style="flex:0 0 auto;font-size:12px;opacity:.95">${list.length} vente${list.length>1?'s':''} · ${money(total)}</span>
+      </div>
+      ${list.map(renderFn).join('')}
+    </section>`;
+  }).join('');
+}
+function debtorKey(name){
+  return String(name||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase()||'__sans_nom__';
+}
+
+/* ---------- Fenêtre « factures d'un créancier » ---------- */
+let currentDebtorKey='';
+function debtorWindowHTML(key){
+  const list=(db.sales||[]).filter(s=>creditRemaining(s)>0 && debtorKey(s.debtorName)===key)
+    .slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
+  if(!list.length) return '';
+  const name=(list[0].debtorName||'').trim()||'Client sans nom';
+  const total=list.reduce((n,x)=>n+creditRemaining(x),0);
+  const btn=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="padding:8px 10px;font-size:12px;font-weight:800;border-radius:10px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
+  const inv=list.map(s=>{
+    const rem=creditRemaining(s), got=creditPaidAmount(s);
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;margin-top:8px;padding:10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:12px;background:#fff">
+      <div data-act="saledetail" data-id="${esc(s.id)}" style="min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:13px;font-weight:800;color:#334155;line-height:1.2">${esc(dayLabelFR(s.date||s.createdAt))}</div>
+        <div style="display:inline-flex;align-self:flex-start;padding:4px 8px;border-radius:7px;background:#fff0cf;color:#9a5700;font-size:12px;font-weight:800">${got>0?`Reste ${money(rem)} sur ${money(s.total)}`:`À régler : ${money(rem)}`}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:108px">
+        ${btn('markcreditpaid',s.id,'✓ Tout régler','#15803d','#fff')}
+        ${btn('partialpay',s.id,'＋ Acompte','#fff','#15803d','#15803d')}
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="sheet-h"><h2>Factures de ${esc(name)}</h2><button data-act="close">✕</button></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d">
+      <span style="font-size:13px;font-weight:800;color:#92400e">${list.length} facture${list.length>1?'s':''} en attente</span>
+      <strong style="font-size:16px;color:#9a5700">${money(total)}</strong>
+    </div>${inv}`;
+}
+function openDebtorWindow(key){
+  currentDebtorKey=key;
+  const h=debtorWindowHTML(key); if(!h) return;
+  modal(h);
+}
+function refreshDebtorWindowIfOpen(){
+  const m=document.getElementById('modal');
+  if(!currentDebtorKey||!m||!m.classList.contains('open')) return;
+  const t=m.querySelector('h2')?.textContent||''; if(t.indexOf('Factures de ')!==0) return;
+  const h=debtorWindowHTML(currentDebtorKey);
+  if(h) modal(h); else { currentDebtorKey=''; closeModal(); }
+}
 function pendingCreditsHTML(){
   const list=(db.sales||[]).filter(s=>creditRemaining(s)>0)
     .slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
   if(!list.length) return '';
   const total=list.reduce((sum,s)=>sum+creditRemaining(s),0);
   const sb=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="padding:6px 9px;font-size:11px;font-weight:800;border-radius:10px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
-  const rows=list.map(s=>{
-    const dt=new Date(s.date||s.createdAt||Date.now());
-    const d=Number.isNaN(dt.getTime())?'Date inconnue':dt.toLocaleDateString('fr-FR');
-    const rem=creditRemaining(s), got=creditPaidAmount(s);
-    return `<div class="pending-credit-row" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:11px 0;border-top:1px solid #fde3b0">
-      <div data-act="saledetail" data-id="${esc(s.id)}" style="min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:4px">
-        <div style="font-size:11px;font-weight:700;color:#8e8e93;line-height:1.2">${d}</div>
-        <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-weight:900;color:#142b45;font-size:15px;line-height:1.25;overflow-wrap:anywhere;min-width:0">${esc(s.debtorName||'Client sans nom')}</span><button type="button" data-act="editdebtor" data-id="${esc(s.id)}" aria-label="Modifier le nom" title="Modifier le nom" style="flex:0 0 auto;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:14px;line-height:1;border-radius:8px;border:1px solid #94a3b8;background:#fff">✏️</button></div>
-        <div style="display:inline-flex;align-self:flex-start;align-items:center;margin-top:1px;padding:4px 8px;border-radius:7px;background:#fff0cf;color:#9a5700;font-size:12px;font-weight:800;line-height:1.2">${got>0?`Reste ${money(rem)} sur ${money(s.total)}`:`À régler : ${money(rem)}`}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:104px">
-        ${sb('markcreditpaid',s.id,'✓ Tout régler','#15803d','#fff')}
-        ${sb('partialpay',s.id,'＋ Acompte','#fff','#15803d','#15803d')}
+  const byDebtor={}; const order=[];
+  list.forEach(s=>{ const k=debtorKey(s.debtorName); if(!byDebtor[k]){ byDebtor[k]={key:k,name:(s.debtorName||'').trim()||'Client sans nom',sales:[]}; order.push(byDebtor[k]); } byDebtor[k].sales.push(s); });
+  const rows=order.map(g=>{
+    const gTotal=g.sales.reduce((n,x)=>n+creditRemaining(x),0);
+    const sub=g.sales.length>1?g.sales.length+' factures':esc(dayLabelFR(g.sales[0].date||g.sales[0].createdAt));
+    return `<div class="pending-debtor-block" style="padding:10px 0;border-top:1px solid #fde3b0">
+      <div data-act="debtoropen" data-id="${esc(g.key)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;cursor:pointer;padding:8px 10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:10px;background:#fff">
+        <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-weight:900;color:#142b45;font-size:16px;line-height:1.25;overflow-wrap:anywhere;min-width:0">${esc(g.name)}</span><button type="button" data-act="editdebtorgroup" data-id="${esc(g.sales[0].id)}" aria-label="Modifier le nom" title="Modifier le nom" style="flex:0 0 auto;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:14px;line-height:1;border-radius:8px;border:1px solid #94a3b8;background:#fff">✏️</button></div>
+          <div style="font-size:12px;font-weight:700;color:#64748b">${sub}</div>
+        </div>
+        <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px"><span style="padding:5px 9px;border-radius:8px;background:#fff0cf;color:#9a5700;font-size:13px;font-weight:900;white-space:nowrap">À régler : ${money(gTotal)}</span><span aria-hidden="true" style="font-size:20px;color:#b45309;line-height:1">›</span></div>
       </div>
     </div>`;
   }).join('');
   const boxStyle='margin:14px 0 20px;padding:12px 14px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb';
-  const title=`<span style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-width:0;white-space:nowrap;text-align:center;font-size:14px;font-weight:850;color:#9a5700;line-height:1.2"><span class="credit-spin">⏳</span><span>Crédits en attente (${list.length})</span></span><strong style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;color:#9a5700;white-space:nowrap;font-size:14px;line-height:1.2">${money(total)} <span aria-hidden="true" style="font-size:17px;line-height:1;color:#b45309">⌄</span></strong>`;
-  if(list.length>=2){
+  const title=`<span style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-width:0;white-space:nowrap;text-align:center;font-size:14px;font-weight:850;color:#9a5700;line-height:1.2"><span class="credit-spin">⏳</span><span>Crédits en attente (${order.length})</span></span><strong style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;color:#9a5700;white-space:nowrap;font-size:14px;line-height:1.2">${money(total)} <span aria-hidden="true" style="font-size:17px;line-height:1;color:#b45309">⌄</span></strong>`;
+  if(order.length>=2){
     return `<details id="pending-credits" style="${boxStyle}">
       <summary style="cursor:pointer;display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:space-between;gap:8px;align-items:center;text-align:center;list-style:none;padding:3px 0;min-width:0">${title}</summary>
-      <div style="max-height:190px;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:8px;padding-right:3px">${rows}</div>
+      <div style="max-height:300px;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:8px;padding-right:3px">${rows}</div>
     </details>`;
   }
   return `<section style="${boxStyle}">
@@ -2152,21 +2244,19 @@ function renderHistory(){
   const oldCampaigns = campaigns.filter(c=>!active || String(c.id)!==String(active.id));
   const oldHTML = oldCampaigns.length ? `<div class="old-sales-group"><div class="old-sales-group-title">📁 Anciennes ventes</div>${oldCampaigns.map((c,index)=>{
     const sales = campaignSales(c).slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
-    const rows = sales.length ? sales.map(s=>{
+    const rows = sales.length ? groupByDay(sales,s=>{
       const dt=new Date(s.date||s.createdAt||Date.now());
       const dateLabel=Number.isNaN(dt.getTime())?'Date inconnue':dt.toLocaleDateString('fr-FR')+' · '+dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
       const itemLines=(s.items||[]).map((i,itemIndex)=>`<div style="margin-top:7px;min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--line,#333);border-radius:12px;padding:10px 12px;background:#f5f8fc;color:#142b45;overflow:visible" data-product-palette="${esc(i.productId)}"><div class="row" style="gap:8px;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-width:0"><div class="s" style="font-size:13px;min-width:0;flex:1 1 0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;color:#142b45"><b>${Math.max(0,Number(i.qty)||0)}x ${esc(i.name)}</b></div><div style="font-size:13px;font-weight:800;white-space:normal;flex:0 0 auto;color:#142b45">${money((Number(i.price)||0)*(Number(i.qty)||0))}</div><button type="button" data-act="deleteSaleItem" data-id="${s.id}" data-index="${itemIndex}" aria-label="Supprimer ${esc(i.name)} de cette vente" title="Supprimer ce produit de la vente" style="width:22px;height:22px;min-width:22px;flex:0 0 22px;margin:0;padding:0;border:1px solid #dc6b64;border-radius:6px;background:#ffe3e1;color:#a51d16;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">🗑️</button></div><div class="s" style="font-size:11px;margin-top:4px;color:#29445f;white-space:normal;overflow-wrap:anywhere">${money(i.price)} / bouteille</div></div>`).join('');
       return `<div class="row ${String(s.id)===String(animationSaleId)?'sale-entry':''}" ${String(s.id)===String(animationSaleId)?`data-sale-animation="${esc(s.id)}"`:''} style="width:100%;gap:9px;align-items:center;cursor:pointer" data-act="saledetail" data-id="${s.id}"><div class="grow" style="min-width:0"><div class="t">${dateLabel}</div>${salePaymentHTML(s)}${itemLines}</div></div>`;
-    }).join('') : `<div class="sub">Aucune transaction enregistrée pour cette vente.</div>`;
+    }) : `<div class="sub">Aucune transaction enregistrée pour cette vente.</div>`;
     return `<details class="old-campaign-card"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:800;list-style-position:inside"><span class="old-campaign-label">Vente N${index+1}</span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><span style="display:inline-flex;align-items:center;padding:7px 11px;border-radius:9px;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0">${money(campaignCollectedRevenue(c))}</span>${campaignPendingCredit(c)>0?`<span style="font-size:11px;font-weight:700;color:#dc2626">Crédit en attente : ${money(campaignPendingCredit(c))}</span>`:''}</span></summary><div style="margin-top:12px">${rows}</div></details>`;
   }).join('')}</div>` : '';
   const currentProducts = active ? db.products.filter(p=>p.forSale!==false && Number(p.stock)>0).map(p=>{const stock=Math.max(0,Number(p.stock)||0);const stockClass=stock<=2?'critical':stock<=lowThreshold()?'low':'good';return `<div data-product-palette="${esc(p.id)}" style="display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0;padding:9px 11px;border:1px solid #e1e8f0;border-radius:12px;background:#f5f8fc;color:#142b45;overflow:visible"><div style="position:relative;width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center"><div class="ic" style="width:42px;height:42px;display:grid;place-items:center">${p.image?`<img src="${p.image}" alt="${esc(p.name)}" style="width:42px;height:42px;object-fit:contain;border-radius:8px">`:'🥤'}</div><span class="sales-stock-dot ${stockClass}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="grow" style="min-width:0;flex:1 1 auto"><div class="t" style="white-space:normal;overflow-wrap:anywhere;color:#142b45">${esc(p.name)}</div></div><div class="badge">${money(p.price)}</div></div>`;}).join('') : '';
   const activeSales = active ? campaignSales(active).filter(s=>Array.isArray(s.items) && s.items.length>0).slice().sort((a,b)=>{
-    const ap=creditRemaining(a)>0?1:0, bp=creditRemaining(b)>0?1:0;
-    if(ap!==bp) return bp-ap; // Les crédits impayés apparaissent toujours en premier.
-    return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0);
+    return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0); // jour par jour ; crédits impayés en premier dans chaque jour
   }) : [];
-  const activeSalesHTML = activeSales.length ? activeSales.map(s=>{
+  const activeSalesHTML = activeSales.length ? groupByDay(activeSales,s=>{
     const dt=new Date(s.date||s.createdAt||Date.now());
     const dateLabel=Number.isNaN(dt.getTime())?'Date inconnue':dt.toLocaleDateString('fr-FR')+' · '+dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     const isPendingCredit=creditRemaining(s)>0;
@@ -2175,7 +2265,7 @@ function renderHistory(){
     return `<div class="sale-history-card" style="margin:6px 0;padding:8px 10px;border:2px solid ${isPendingCredit?'#ef9a35':'var(--line,#d7e0eb)'};border-radius:14px;background:${isPendingCredit?'#fff8e8':'var(--card,rgba(128,128,128,.06))'};box-shadow:${isPendingCredit?'0 2px 7px rgba(180,83,9,.10)':'none'}">
       <div class="row ${String(s.id)===String(animationSaleId)?'sale-entry':''}" ${String(s.id)===String(animationSaleId)?`data-sale-animation="${esc(s.id)}"`:''} style="width:100%;gap:9px;align-items:center;cursor:pointer" data-act="saledetail" data-id="${s.id}"><div class="grow" style="min-width:0;width:100%">${content}</div></div>
     </div>`;
-  }).join('') : '';
+  },{pendingFirst:true}) : '';
   // Même "box" que les anciennes ventes : les produits achetés sont regroupés dans un bloc repliable.
   const activeBoxHTML = active ? `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">Vente N2 en cours</span></span><span class="sale-active-amount-wrap"><span data-active-total="1">${money(campaignCollectedRevenue(active))}</span></span></div>${campaignPendingCredit(active)>0?`<div class="sale-active-pending">Crédit en attente : ${money(campaignPendingCredit(active))}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${activeSalesHTML||'<div class="sub">Aucun produit acheté pour le moment.</div>'}</div></details></div></div>` : '';
   return `
@@ -2186,7 +2276,6 @@ function renderHistory(){
       <div class="new-sale-products">
         ${active ? `<div class="sub">Produits actuellement en vente · ${esc(active.name||'Campagne en cours')}</div>${currentProducts||'<div class="empty">Aucun produit actuellement en vente.</div>'}` : `<div class="empty">Aucune campagne active pour le moment.</div>`}
       </div>
-      ${waveCheckoutHTML(null)}
       <div class="sales-history-container">
         <div class="sales-history-container-title">📚 Historique des ventes</div>
         ${activeBoxHTML}
@@ -3639,6 +3728,10 @@ function receiptCopy(id){
   const fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();done();};
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,fb); else fb();
 }
+function openWavePay(){
+  const t=(typeof cartTotal==='function'&&cartCount&&cartCount()>0)?cartTotal():null;
+  modal(`<div class="sheet-h"><h2>Paiement Wave</h2><button data-act="close">✕</button></div>${waveCheckoutHTML(t)}`);
+}
 function receiptShare(id){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id)); if(!s) return;
   const d=new Date(s.date), stamp=d.toISOString().slice(0,10);
@@ -3671,6 +3764,7 @@ function openSaleDetail(id){
     </div>`).join('')}
     <div class="total-line"><span>Total</span><span>${money(s.total)}</span></div>
     <div style="display:flex;gap:8px;margin-top:14px">
+      ${creditRemaining(s)>0?`<button type="button" class="back-debtor-btn" data-act="backdebtor" data-id="${esc(s.id)}" style="flex:0 0 auto;padding:12px 14px;border-radius:12px;border:1px solid #f59e0b;background:#fff7e0;color:#9a5700;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px"><span class="back-arrow">↩️</span>Retour</button>`:''}
       <button type="button" data-act="receipt" data-id="${esc(s.id)}" style="flex:1;padding:12px 8px;border-radius:12px;border:1px solid #15803d;background:#fff;color:#15803d;font-weight:800;font-size:14px">🧾 Reçu</button>
       <button type="button" data-act="cancelsale" data-id="${esc(s.id)}" style="flex:1;padding:12px 8px;border-radius:12px;border:1px solid #dc2626;background:#fff;color:#dc2626;font-weight:800;font-size:14px">↩️ Annuler la vente</button>
     </div>
@@ -3967,6 +4061,7 @@ document.addEventListener('click', e => {
       case 'savecashclose': saveCashClose(el); break;
       case 'dailyreport': printDailyReport(); break;
       case 'mixopen':      openMixedCase(true); break;
+      case 'wavepay':      openWavePay(); break;
       case 'mixinc':       mixChange(id, +1); break;
       case 'mixdec':       mixChange(id, -1); break;
       case 'mixpay':       mixPay = id; mixRenderPay(); break;
@@ -3981,6 +4076,9 @@ document.addEventListener('click', e => {
       case 'clearcart':    cart = {}; closeModal(); updateSellDynamic(); toast('Panier vidé'); break;
       case 'newproduct':   openProductForm(null); break;
       case 'editdebtor':   openEditDebtor(id); break;
+      case 'editdebtorgroup': openEditDebtor(id,true); break;
+      case 'debtoropen':   openDebtorWindow(id); break;
+      case 'backdebtor':   { const sd=(db.sales||[]).find(x=>String(x.id)===String(id)); if(sd) openDebtorWindow(debtorKey(sd.debtorName)); break; }
       case 'editproduct':  openProductForm(id); break;
       case 'saveproduct':  saveProduct(id || null); break;
       case 'addcrate':     addProductCrate(id); break;
