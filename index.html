@@ -1010,8 +1010,11 @@ function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.ca
 function campaignRevenue(c){return campaignGrossRevenue(c);}
 function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s),0);}
 function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0)-creditRemaining(s),0);}
-/* Bénéfice = VT − VS − dépenses de la campagne */
-function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-campaignExpenses(c);}
+/* Bénéfice affiché : VT − VS pendant la campagne (les dépenses ne le font pas bouger) ;
+   une fois la campagne terminée, les dépenses sont déduites. */
+function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-(c.status==='active'?0:campaignExpenses(c));}
+/* Bénéfice net réel (dépenses déduites) : utilisé pour Ma Caisse */
+function campaignNetProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-campaignExpenses(c);}
 function updateCampaignCompletion(){
   const c=activeCampaign(); if(!c) return;
   const tracked=(c.openingStock||[]).filter(x=>Number(x.quantity)>0);
@@ -1745,33 +1748,56 @@ function bilanData(day){
   return {count:sales.length,cash,wave,credit,total:cash+wave+credit,repaid};
 }
 function bilanHTML(){
+  const b=bilanData(localDay(new Date().toISOString()));
+  return `<button type="button" data-act="bilanday" style="width:100%;margin:10px 0;min-height:48px;box-sizing:border-box;padding:12px 14px;border:2px solid #93c5fd;border-radius:12px;background:#eff6ff;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;font-family:inherit"><span style="font-size:14px;font-weight:800;color:#1d4ed8">📊 Bilan du jour</span><strong style="font-size:13px;color:#1d4ed8">${money(b.total)} ›</strong></button>`;
+}
+function openBilanDay(){
   const today=localDay(new Date().toISOString());
   const day=bilanDate||today;
   const b=bilanData(day);
-  const row=(l,v,c)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #dbeafe"><span style="color:#475569;font-weight:700">${l}</span><strong style="color:${c||'#142b45'}">${v}</strong></div>`;
-  const inp=(id,label,exp)=>`<label style="display:block;margin-top:10px;text-align:left;font-size:12px;font-weight:800;color:#475569">${label}
+  const row=(l,v,c)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #dbeafe;text-align:left;font-size:13px"><span style="color:#475569;font-weight:700">${l}</span><strong style="color:${c||'#142b45'};white-space:nowrap">${v}</strong></div>`;
+  const inp=(id,label,exp)=>`<label style="display:block;margin-top:8px;text-align:left;font-size:12px;font-weight:800;color:#475569">${label}
       <input class="bilan-count" id="${id}" type="text" data-money="1" inputmode="numeric" data-expected="${exp}" placeholder="Montant compté" style="width:100%;margin-top:4px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff;color:#142b45">
       <div id="${id}-res" style="min-height:16px;margin-top:4px;font-size:12px;font-weight:800"></div></label>`;
-  return `<details id="bilan-day" ${boxOpen['bilan-day']?'open':''} style="width:100%;min-width:0;margin:0;padding:0;box-sizing:border-box;border:0;border-radius:12px;background:transparent">
-    <summary style="min-height:48px;box-sizing:border-box;padding:12px 8px;border:2px solid #93c5fd;border-radius:12px;background:#eff6ff;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center;list-style:none"><span style="font-size:14px;font-weight:800;color:#1d4ed8">📊 Bilan du jour</span><strong style="font-size:13px;color:#1d4ed8">${money(b.total)}</strong></summary>
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900">📊 Aperçu du bilan du jour</div>
+    <label style="display:block;margin-top:8px;text-align:left;font-size:12px;font-weight:800;color:#475569">Jour
+      <input id="bilan-date" type="date" value="${day}" max="${today}" style="width:100%;margin-top:4px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff;color:#142b45"></label>
     <div style="margin-top:8px">
-      <label style="display:block;font-size:12px;font-weight:800;color:#475569">Jour
-        <input id="bilan-date" type="date" value="${day}" max="${today}" style="width:100%;margin-top:4px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px;font-size:16px;box-sizing:border-box;background:#fff;color:#142b45"></label>
-      <div style="margin-top:8px">
-        ${row('Nombre de ventes',b.count)}
-        ${row('💵 Espèces',money(b.cash),'#15803d')}
-        ${row('🌊 Wave',money(b.wave),'#1b75d0')}
-        ${row('⏳ Crédits accordés',money(b.credit),'#dc2626')}
-        ${row('Total des ventes',money(b.total))}
-        ${row('Crédits remboursés ce jour',money(b.repaid),'#15803d')}
-      </div>
-      <div style="margin-top:12px;font-size:13px;font-weight:900;color:#1d4ed8">Contrôle de caisse</div>
-      <div class="s" style="font-size:11px">Les remboursements de crédits ne sont pas comptés dans les montants attendus.</div>
-      ${inp('count-cash','Espèces comptées en caisse (attendu : '+money(b.cash)+')',b.cash)}
-      ${inp('count-wave','Wave reçu selon l’application (attendu : '+money(b.wave)+')',b.wave)}
+      ${row('Nombre de ventes',b.count)}
+      ${row('💵 Espèces',money(b.cash),'#15803d')}
+      ${row('🌊 Wave',money(b.wave),'#1b75d0')}
+      ${row('⏳ Crédits accordés',money(b.credit),'#dc2626')}
+      ${row('Total des ventes',money(b.total))}
+      ${row('Crédits remboursés ce jour',money(b.repaid),'#15803d')}
     </div>
-  </details>`;
+    <div style="margin-top:12px;text-align:left;font-size:13px;font-weight:900;color:#1d4ed8">Contrôle de caisse</div>
+    ${inp('count-cash','Espèces comptées (attendu : '+money(b.cash)+')',b.cash)}
+    ${inp('count-wave','Wave reçu (attendu : '+money(b.wave)+')',b.wave)}
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <button type="button" id="credit-confirm-no" style="flex:1;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px">Fermer</button>
+      <button type="button" id="bilanday-dl" style="flex:1.4;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px">⬇️ Télécharger</button>
+    </div>`,()=>{bilanDate='';});
+  ov.querySelector('#bilanday-dl').onclick=()=>{ const d=day; ov.remove(); shareBilanDay(d); };
 }
+function makeDayPDF(day){
+  const b=bilanData(day), ops=[];
+  const [Y,M,D]=day.split('-'); const label=D+'/'+M+'/'+Y;
+  const text=(f,size,x,y,t,color)=>ops.push((color?color+' rg ':'0 g ')+'BT /'+f+' '+size+' Tf '+x+' '+y+' Td ('+pdfText(t)+') Tj ET');
+  ops.push('0.06 0.17 0.33 rg 0 760 595 82 re f');
+  text('F2',20,40,806,db.settings.shopName||'Ma Boutique','1 1 1');
+  text('F1',12,40,784,'Bilan du jour - '+label,'1 1 1');
+  text('F1',9,40,768,'Genere le '+new Date().toLocaleDateString('fr-FR')+' a '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),'0.85 0.9 1');
+  let y=730;
+  const row=(l,v,bold)=>{ text(bold?'F2':'F1',12,40,y,l); text(bold?'F2':'F1',12,380,y,v); ops.push('0.85 0.88 0.93 RG 40 '+(y-6)+' m 555 '+(y-6)+' l S'); y-=24; };
+  row('Nombre de ventes',String(b.count));
+  row('Especes',money(b.cash));
+  row('Wave',money(b.wave));
+  row('Credits accordes (non encaisses)',money(b.credit));
+  row('TOTAL DES VENTES',money(b.total),true);
+  row('Credits rembourses ce jour',money(b.repaid));
+  return buildPDF([ops]);
+}
+function shareBilanDay(day){ deliverBlob(makeDayPDF(day),'bilan-du-jour-'+day+'.pdf','application/pdf'); }
 function updateBilanCheck(el){
   const exp=Number(el.dataset.expected)||0;
   const res=document.getElementById(el.id+'-res'); if(!res) return;
@@ -2191,7 +2217,7 @@ document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.c
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
 const APP_VERSION = '1.1';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261207d'; /* identifiant technique de la version */
+const APP_BUILD = '20261207e'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2678,7 +2704,7 @@ function openBenefitBox(){
 function saveCampaignBenefit(){
   const c=activeCampaign();
   if(!c){toast('Aucune campagne en cours');return;}
-  const amount=campaignProfit(c);
+  const amount=campaignNetProfit(c);
   if(amount<=0){toast('Le bénéfice de cette campagne doit être positif');return;}
   db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
   if(db.retainedBenefits.some(b=>String(b.campaignId||'')===String(c.id))){toast('Le bénéfice de cette campagne est déjà conservé');return;}
@@ -2713,7 +2739,7 @@ function openBenefitBox(){
 function saveCampaignBenefit(){
   const c=activeCampaign();
   if(!c){toast('Aucune campagne en cours');return;}
-  const amount=campaignProfit(c);
+  const amount=campaignNetProfit(c);
   if(amount<=0){toast('Le bénéfice de cette campagne doit être positif');return;}
   db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
   if(db.retainedBenefits.some(b=>String(b.campaignId||'')===String(c.id))){toast('Le bénéfice de cette campagne est déjà conservé');return;}
@@ -3066,7 +3092,7 @@ function renderBenefit(){
   };
   const n=active?campaignNumber(active):1;
   const vt=active?campaignRevenue(active):0, vs=active?(Number(active.stockValue)||0):0, profit=active?campaignProfit(active):0, exp=active?campaignExpenses(active):0;
-  const current=active?`<div class="sec-title" style="margin-top:16px">🟢 Nouvelle campagne en cours</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>${exp>0?`<div class="s" style="margin-top:6px;font-size:11px">Bénéfice = VT − VS − dépenses (${money(exp)})</div>`:''}`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
+  const current=active?`<div class="sec-title" style="margin-top:16px">🟢 Nouvelle campagne en cours</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
   const history=campaigns.filter(c=>!active||c.id!==active.id);
   const r=periodRange(benPeriod);
   return `<div class="hdr"><h1>Bénéfices</h1></div>
@@ -4099,6 +4125,7 @@ document.addEventListener('click', e => {
       case 'expensesave':  saveExpense(); break;
       case 'expensedel':   askConfirm('Supprimer cette dépense ?', () => { db.expenses = expensesList().filter(e => e.id !== id); saveDB(); render(); toast('Dépense supprimée'); }, 'Supprimer'); break;
       case 'benpdf':       bilanPreview(); break;
+      case 'bilanday':     bilanDate=''; openBilanDay(); break;
       case 'cashclose': openCashClose(); break;
       case 'savecashclose': saveCashClose(el); break;
       case 'dailyreport': printDailyReport(); break;
@@ -4227,7 +4254,7 @@ document.addEventListener('click', e => {
 
 // Import de fichier (écouteur délégué sur le document)
 document.addEventListener('change', e => {
-  if(e.target.id === 'bilan-date'){ bilanDate = e.target.value; boxOpen['bilan-day']=true; render(); return; }
+  if(e.target.id === 'bilan-date'){ bilanDate = e.target.value || ''; openBilanDay(); return; }
   if(e.target.id === 'importfile' && e.target.files[0]){
     importData(e.target.files[0]);
     e.target.value = '';
