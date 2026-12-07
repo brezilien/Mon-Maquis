@@ -854,7 +854,7 @@ let db = loadDB();
 let pendingProductImage = null;
 /* Remet les données dérivées (campagnes, bénéfice conservé) en ordre : au démarrage ET après import / restauration */
 function refreshDerived(){
-  try{ initializeCampaigns(); applyConfirmedCampaignSetup(); initializeFirstCampaignBenefit(); }catch(e){ console.warn(e); }
+  try{ initializeCampaigns(); applyConfirmedCampaignSetup(); initializeFirstCampaignBenefit(); autoRetainClosedCampaigns(); }catch(e){ console.warn(e); }
 }
 refreshDerived();
 
@@ -1003,24 +1003,103 @@ function applyConfirmedCampaignSetup(){
 }
 
 function activeCampaign(){return db.campaigns.find(c=>c.id===db.activeCampaignId && c.status==='active')||null;}
-function campaignSales(c){return (db.sales||[]).filter(s=>String(s.campaignId||'')===String(c.id));}
-function campaignGrossRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0),0);}
+/* Chaque ligne d'une vente appartient à la campagne du stock réellement vendu (item.campaignId) ; les anciennes ventes gardent leur campagne globale. */
+function saleShareFor(s,c){
+  const items=Array.isArray(s.items)?s.items:[];
+  if(!items.some(i=>i&&i.campaignId)) return String(s.campaignId||'')===String(c.id)?(Number(s.total)||0):0;
+  return items.filter(i=>String(i.campaignId||s.campaignId||'')===String(c.id)).reduce((n,i)=>n+(Number(i.price)||0)*(Number(i.qty)||0),0);
+}
+function campaignSales(c){return (db.sales||[]).filter(s=>String(s.campaignId||'')===String(c.id) || (Array.isArray(s.items)&&s.items.some(i=>i&&String(i.campaignId||'')===String(c.id))));}
+function campaignGrossRevenue(c){return (db.sales||[]).reduce((sum,s)=>sum+saleShareFor(s,c),0);}
+/* Reste de stock d'une campagne pour un produit = stock initial de la campagne − quantités vendues rattachées à cette campagne */
+function campaignSoldQty(c,pid){
+  return (db.sales||[]).reduce((n,s)=>{
+    const items=Array.isArray(s.items)?s.items:[]; const tagged=items.some(i=>i&&i.campaignId);
+    return n+items.filter(i=>String(i.productId)===String(pid) && String(i.campaignId||(tagged?'':s.campaignId)||'')===String(c.id)).reduce((m,i)=>m+(Number(i.qty)||0),0);
+  },0);
+}
+function campaignRemaining(c,pid){
+  const e=(c.openingStock||[]).find(x=>String(x.productId)===String(pid)); if(!e) return 0;
+  return Math.max(0,(Number(e.quantity)||0)-campaignSoldQty(c,pid));
+}
+function openCampaigns(){return (db.campaigns||[]).filter(c=>c.status==='active'||c.status==='queued').sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));}
+/* Répartit les lignes d'une vente entre campagnes (la plus ancienne d'abord) */
+function allocateSaleItems(items){
+  const open=openCampaigns(); const used={}; const out=[];
+  if(!open.length) return items;
+  items.forEach(it=>{
+    let left=Number(it.qty)||0;
+    for(const c of open){
+      if(left<=0) break;
+      const k=c.id+'|'+it.productId;
+      const avail=Math.max(0,campaignRemaining(c,it.productId)-(used[k]||0));
+      const take=Math.min(avail,left);
+      if(take>0){ used[k]=(used[k]||0)+take; left-=take; out.push({...it,qty:take,campaignId:c.id}); }
+    }
+    if(left>0){ const last=open[0]; out.push({...it,qty:left,campaignId:last.id}); }
+  });
+  return out;
+}
 function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.campaignId||'')===String(c.id)).reduce((n,e)=>n+(Number(e.amount)||0),0);}
 /* Vente totale (VT) = ventes de la campagne (les dépenses ne la réduisent PAS) */
 function campaignRevenue(c){return campaignGrossRevenue(c);}
-function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s),0);}
-function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0)-creditRemaining(s),0);}
+function saleRatio(s,c){const t=Number(s.total)||0; return t>0?Math.min(1,saleShareFor(s,c)/t):1;}
+function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s)*saleRatio(s,c),0);}
+function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+saleShareFor(s,c)-creditRemaining(s)*saleRatio(s,c),0);}
 /* Bénéfice affiché : VT − VS pendant la campagne (les dépenses ne le font pas bouger) ;
    une fois la campagne terminée, les dépenses sont déduites. */
-function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-(c.status==='active'?0:campaignExpenses(c));}
+function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-(c.status==='closed'?campaignExpenses(c):0);}
 /* Bénéfice net réel (dépenses déduites) : utilisé pour Ma Caisse */
 function campaignNetProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-campaignExpenses(c);}
 function updateCampaignCompletion(){
   const c=activeCampaign(); if(!c) return;
   const tracked=(c.openingStock||[]).filter(x=>Number(x.quantity)>0);
   if(!tracked.length) return;
-  const exhausted=tracked.every(x=>{const p=db.products.find(z=>z.id===x.productId);return !p || Number(p.stock)<=0;});
-  if(exhausted){c.status='closed';c.closedAt=new Date().toISOString();db.activeCampaignId=null;db.meta=db.meta||{};db.meta.exportPrompt=true;db.meta.snoozeUntil=null;}
+  const exhausted=tracked.every(x=>{const p=db.products.find(z=>z.id===x.productId);return !p || Number(p.stock)<=0 || campaignRemaining(c,x.productId)<=0;});
+  if(exhausted){
+    c.status='closed';c.closedAt=new Date().toISOString();db.activeCampaignId=null;db.meta=db.meta||{};db.meta.exportPrompt=true;db.meta.snoozeUntil=null;
+    /* la campagne suivante (nouveau ravitaillement) démarre automatiquement */
+    const next=(db.campaigns||[]).filter(x=>x.status==='queued').sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0))[0];
+    if(next){ next.status='active'; db.activeCampaignId=next.id; setTimeout(()=>toast('🟢 '+(next.name||'Nouvelle campagne')+' démarrée automatiquement'),1500); }
+    try{const a=autoRetainClosedCampaigns();if(a)setTimeout(()=>toast('💰 '+a.name+' ajouté à Ma Caisse : '+money(a.amount)),600);}catch(e){}
+  }
+}
+/* Ravitaillement pendant qu'une campagne a encore des bouteilles : le nouveau stock forme la campagne suivante (« queued ») */
+function restockAllocate(p){
+  const c=activeCampaign(); if(!c||!p||p.forSale===false) return false;
+  const leftover=(c.openingStock||[]).some(x=>{const q=db.products.find(z=>z.id===x.productId);return q&&Number(q.stock)>0&&campaignRemaining(c,x.productId)>0;});
+  if(!leftover) return false;
+  const alloc=openCampaigns().reduce((n,x)=>n+campaignRemaining(x,p.id),0);
+  const add=(Number(p.stock)||0)-alloc;
+  if(add<=0) return false;
+  let q=(db.campaigns||[]).find(x=>x.status==='queued');
+  if(!q){ q={id:uid(),name:'Campagne '+((db.campaigns||[]).length+1),createdAt:new Date().toISOString(),closedAt:null,status:'queued',stockValue:0,openingStock:[]}; db.campaigns.push(q); }
+  const per=Math.max(1,Number(p.perCrate)||12), cost=Number(p.cost)||0;
+  let e=q.openingStock.find(x=>String(x.productId)===String(p.id));
+  if(!e){ e={productId:p.id,quantity:0,cost,perCrate:per}; q.openingStock.push(e); }
+  e.quantity+=add; e.cost=cost; e.perCrate=per;
+  q.stockValue=(Number(q.stockValue)||0)+cost*add/per;
+  return true;
+}
+/* Dès qu'une campagne est terminée, son bénéfice NET (VT − VS − dépenses) est chargé automatiquement dans Ma Caisse (une seule fois par campagne). */
+function autoRetainClosedCampaigns(){
+  db.campaigns=Array.isArray(db.campaigns)?db.campaigns:[];
+  db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
+  const ordered=db.campaigns.slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
+  let added=null;
+  ordered.forEach((c,i)=>{
+    if(c.status!=='closed' || c.benefitAuto) return;
+    c.benefitAuto=true;
+    if(db.retainedBenefits.some(b=>String(b.campaignId||'')===String(c.id))) return;
+    const amount=campaignNetProfit(c);
+    if(amount<=0) return;
+    const name='Bénéfice '+(i+1);
+    db.retainedBenefits.unshift({id:uid(),name,amount,date:c.closedAt||new Date().toISOString(),campaignId:c.id,campaignName:c.name||'Campagne'});
+    db.audit=db.audit||[];
+    db.audit.unshift({id:uid(),type:'Bénéfice conservé',detail:name+' · '+money(amount)+' (automatique)',date:new Date().toISOString()});
+    added={name,amount};
+  });
+  return added;
 }
 function startNewCampaign(){
   if(activeCampaign()){toast('Une campagne est déjà en cours');return;}
@@ -2216,8 +2295,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '1.1';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261207e'; /* identifiant technique de la version */
+const APP_VERSION = '1.3';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261207g'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3054,7 +3133,7 @@ function renderBenefit(){
   const campaignNumber=c=>Math.max(1,ordered.findIndex(x=>String(x.id)===String(c.id))+1);
   const campaignCard=c=>{
     const n=campaignNumber(c), vt=campaignRevenue(c), vs=Number(c.stockValue)||0, profit=campaignProfit(c);
-    const status=c.status==='active'?'En cours':'Terminée';
+    const status=c.status==='active'?'En cours':(c.status==='queued'?'Prochaine (en attente)':'Terminée');
     return `<details class="stat campaign-history-card" style="margin:10px 0;padding:14px;border:1px solid #e5eaf2;border-radius:16px">
       <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;list-style:none">
         <span style="display:block;min-width:0;flex:1">
@@ -3309,6 +3388,7 @@ function validateSale(){
       productId: p.id, name: p.name, price: p.price, unitCost: (Number(p.cost)||0)/(Number(p.perCrate)||12), qty
     }))
   };
+  sale.items = allocateSaleItems(sale.items); sale.campaignId = (sale.items[0]&&sale.items[0].campaignId) || sale.campaignId;
   db.sales.unshift(sale);
   animationSaleId = sale.id;
   items.forEach(({p, qty}) => { p.stock = Math.max(0, p.stock - qty); });
@@ -3421,6 +3501,7 @@ function validateMixedCase(){
       productId: p.id, name: p.name, price: p.price, unitCost: (Number(p.cost)||0)/(Number(p.perCrate)||12), qty
     }))
   };
+  sale.items = allocateSaleItems(sale.items); sale.campaignId = (sale.items[0]&&sale.items[0].campaignId) || sale.campaignId;
   db.sales.unshift(sale);
   animationSaleId = sale.id;
   items.forEach(({p, qty}) => { p.stock = Math.max(0, p.stock - qty); });
@@ -3444,7 +3525,23 @@ function originalProductBottleCount(p){
 }
 
 /* ---------- Fiche produit (12 bouteilles par casier par défaut) ---------- */
+/* Modifications temporaires de « Modifier le produit » : annulées si on ferme avec ✕ sans enregistrer */
+let productEditSnap=null, productEditKeep=false;
+function takeProductSnap(id){
+  const p=(db.products||[]).find(x=>String(x.id)===String(id)); if(!p){productEditSnap=null;return;}
+  productEditSnap={id:p.id,product:JSON.stringify(p),campaigns:JSON.stringify(db.campaigns||[]),activeId:db.activeCampaignId||null};
+}
+function discardProductEdit(){
+  const sn=productEditSnap; productEditSnap=null; if(!sn) return false;
+  const p=(db.products||[]).find(x=>String(x.id)===String(sn.id)); if(!p) return false;
+  let changed=false;
+  if(JSON.stringify(p)!==sn.product){ Object.keys(p).forEach(k=>delete p[k]); Object.assign(p,JSON.parse(sn.product)); changed=true; }
+  if(JSON.stringify(db.campaigns||[])!==sn.campaigns){ db.campaigns=JSON.parse(sn.campaigns); db.activeCampaignId=sn.activeId; changed=true; }
+  if(changed){ saveDB(); render(); toast('Modifications annulées'); }
+  return changed;
+}
 function openProductForm(id){
+  if(!productEditKeep) takeProductSnap(id);
   const p = id ? db.products.find(x => x.id === id) : {name:'', emoji:'', image:'', price:'', cost:'', stock:'', perCrate:'', forSale:false};
   if(!p) return;
   pendingProductImage = p.image || null;
@@ -3552,12 +3649,14 @@ function saveProduct(id){
       data.totalBottles = totalBottles;
       data.totalSale = data.price * totalBottles;
       Object.assign(p, data);
+      restockAllocate(p);
     }
   } else {
     data.totalBottles = f.total;
     data.totalSale = data.price * data.totalBottles;
     db.products.push({id: uid(), ...data, forSale:false});
   }
+  productEditSnap=null;
   saveDB(); closeModal(); render(); toast('✅ Produit sauvegardé');
 }
 
@@ -3592,7 +3691,8 @@ function adjustProductCrates(id, direction){
   p.totalSale = (Number(p.price) || 0) * nextTotal;
   p.totalCost = Math.max(0, nextTotalCost);
 
-  if(campaign){
+  const queuedRestock = (direction === 'add') && restockAllocate(p);
+  if(campaign && !queuedRestock){
     campaign.openingStock = Array.isArray(campaign.openingStock) ? campaign.openingStock : [];
     if(!entry){
       entry = {productId:p.id, quantity:previousTotal, cost, perCrate:per};
@@ -3606,7 +3706,7 @@ function adjustProductCrates(id, direction){
 
   saveDB();
   render();
-  openProductForm(id);
+  productEditKeep=true; try{ openProductForm(id); } finally { productEditKeep=false; }
   toast(direction === 'add'
     ? `Casier ajouté : +${per} bouteilles · Stock : ${p.stock}`
     : `Casier retiré : -${per} bouteilles · Stock : ${p.stock}`);
@@ -3623,6 +3723,8 @@ function toggleProductSale(id){
     return;
   }
   p.forSale = p.forSale === false;
+  if(p.forSale) restockAllocate(p);
+  productEditSnap=null;
   saveDB();
   closeModal();
   render();
@@ -4111,7 +4213,12 @@ document.addEventListener('click', e => {
     const act = el.dataset.act;
     const id = el.dataset.id;
     switch(act){
-      case 'close':        closeModal(); break;
+      case 'close': {
+        const isProd=document.querySelector('#modal .modalbody h2')?.textContent==='Modifier le produit';
+        closeModal();
+        if(isProd) discardProductEdit(); else productEditSnap=null;
+        break;
+      }
       case 'add':          addToCart(id); break;
       case 'quickminus':   quickSaleQty = Math.max(1, quickSaleQty - 1); renderQuickSale(); break;
       case 'quickplus':    { const p = db.products.find(x => x.id === quickSaleId); if(p) quickSaleQty = Math.min(p.stock, quickSaleQty + 1); renderQuickSale(); break; }
