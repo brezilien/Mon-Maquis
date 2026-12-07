@@ -1006,11 +1006,12 @@ function activeCampaign(){return db.campaigns.find(c=>c.id===db.activeCampaignId
 function campaignSales(c){return (db.sales||[]).filter(s=>String(s.campaignId||'')===String(c.id));}
 function campaignGrossRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0),0);}
 function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.campaignId||'')===String(c.id)).reduce((n,e)=>n+(Number(e.amount)||0),0);}
-/* Vente totale (VT) = ventes de la campagne MOINS les dépenses de la campagne */
-function campaignRevenue(c){return campaignGrossRevenue(c)-campaignExpenses(c);}
+/* Vente totale (VT) = ventes de la campagne (les dépenses ne la réduisent PAS) */
+function campaignRevenue(c){return campaignGrossRevenue(c);}
 function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s),0);}
 function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0)-creditRemaining(s),0);}
-function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0);}
+/* Bénéfice = VT − VS − dépenses de la campagne */
+function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-campaignExpenses(c);}
 function updateCampaignCompletion(){
   const c=activeCampaign(); if(!c) return;
   const tracked=(c.openingStock||[]).filter(x=>Number(x.quantity)>0);
@@ -2189,8 +2190,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '1.0';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261207c'; /* identifiant technique de la version */
+const APP_VERSION = '1.1';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261207d'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2200,7 +2201,7 @@ const APP_BUILD = '20261207c'; /* identifiant technique de la version */
     if(document.getElementById('upd-bar')) return;
     const bar=document.createElement('div'); bar.id='upd-bar';
     bar.style.cssText='position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99999;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#102b55;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:800;font-size:14px';
-    bar.innerHTML='<span style="flex:1"><span class="upd-heart">🔄</span> Nouvelle version disponible'+(newVer?' : <b>v'+String(newVer).replace(/[^0-9A-Za-z.\-]/g,'')+'</b>':'')+'<span style="display:block;font-size:11px;font-weight:600;opacity:.8;margin-top:2px">Version actuelle : v'+APP_VERSION+'</span></span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">Actualiser</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
+    bar.innerHTML='<span style="flex:1"><span class="upd-heart">🔄</span> Nouvelle version disponible'+(newVer?' : <b>v'+String(newVer).replace(/[^0-9A-Za-z.\-]/g,'')+'</b>':'')+'<span style="display:block;font-size:11px;font-weight:600;opacity:.8;margin-top:2px">Version actuelle : v'+APP_VERSION+'</span></span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">'+(newVer?'Installer v'+String(newVer).replace(/[^0-9A-Za-z.\-]/g,''):'Actualiser')+'</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
     document.body.appendChild(bar);
     bar.querySelector('#upd-go').onclick=reloadNow;
     bar.querySelector('#upd-no').onclick=()=>bar.remove();
@@ -2222,7 +2223,7 @@ const APP_BUILD = '20261207c'; /* identifiant technique de la version */
       const mm=txt.match(/const APP_BUILD = '([^']+)'/);
       const remote=mm?mm[1]:hashOf(txt);
       const vm=txt.match(/const APP_VERSION = '([^']+)'/);
-      if(remote!==APP_BUILD){ showBar(vm?vm[1]:''); if(manual===true) reloadNow(); }
+      if(remote!==APP_BUILD){ showBar(vm?vm[1]:''); if(manual===true){ try{closeModal();}catch(e){} toast('Nouvelle version disponible'+(vm?' : v'+vm[1]:'')); } }
       else if(manual===true) toast('✅ Application à jour');
     }catch(e){ if(manual===true) toast('Vérification impossible'); } finally{ checking=false; }
   }
@@ -2615,6 +2616,37 @@ async function deliverBlob(blob, name, mime, title){
     <a href="${url}" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;width:100%;margin-top:8px;padding:13px;border-radius:12px;background:#102b55;color:#fff;font-weight:800;font-size:15px;text-decoration:none">👁️ Ouvrir le PDF</a>
     <button type="button" id="credit-confirm-no" style="width:100%;margin-top:8px;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px">Fermer</button>`);
 }
+function bilanPreview(){
+  const per=benPeriod, r=periodRange(per), st=benStats(r), cp=creditPaymentsIn(r);
+  const row=(l,v,c,b)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #e5eaf2;text-align:left;font-size:13px"><span style="color:#475569;font-weight:${b?900:700}">${l}</span><strong style="color:${c||'#142b45'};white-space:nowrap">${v}</strong></div>`;
+  const h=t=>`<div style="margin-top:12px;text-align:left;font-size:13px;font-weight:900;color:#102b55">${t}</div>`;
+  const byCat={}; st.exps.forEach(e=>{byCat[e.category||'Autre']=(byCat[e.category||'Autre']||0)+(Number(e.amount)||0);});
+  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const debt=pendingDebtors();
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900">📄 Aperçu du bilan</div>
+    <div class="s" style="margin:4px 0 6px">${esc(r.label)}</div>
+    ${h('Résultat')}
+    ${row('Chiffre d’affaires ('+st.count+' vente'+(st.count>1?'s':'')+')',money(st.revenue))}
+    ${row('− Coût des marchandises',money(st.cogs))}
+    ${row('= Marge brute',money(st.gross))}
+    ${row('− Dépenses',money(st.expenses),'#dc2626')}
+    ${row('BÉNÉFICE NET',money(st.net),st.net>=0?'#16a34a':'#ef4444',true)}
+    ${h('Argent encaissé')}
+    ${row('Espèces et Wave reçus',money(st.cash-cp))}
+    ${row('+ Crédits réglés',money(cp))}
+    ${row('− Dépenses',money(st.expenses),'#dc2626')}
+    ${row('ARGENT EN MAIN',money(st.treasury),'#142b45',true)}
+    ${h('Paiements')}
+    ${row('💵 Espèces',money(st.byMethod['Espèces']))}${row('🌊 Wave',money(st.byMethod.Wave))}${row('⏳ Crédit',money(st.byMethod['Crédit']))}
+    ${cats.length?h('Dépenses par catégorie')+cats.map(([k,v])=>row(esc(k),money(v))).join(''):''}
+    ${h('Crédits en attente')}
+    ${row(debt.length+' facture'+(debt.length>1?'s':''),money(pendingCreditsTotal()),'#dc2626',true)}
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button type="button" id="credit-confirm-no" style="flex:1;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px">Fermer</button>
+      <button type="button" id="bilan-dl" style="flex:1.4;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px">⬇️ Télécharger</button>
+    </div>`);
+  ov.querySelector('#bilan-dl').onclick=()=>{ ov.remove(); shareBilanPDF(); };
+}
 function shareBilanPDF(){
   const blob = makeBilanPDF(benPeriod);
   const stamp = new Date().toISOString().slice(0,10);
@@ -2995,7 +3027,7 @@ function renderBenefit(){
   const ordered=(db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const campaignNumber=c=>Math.max(1,ordered.findIndex(x=>String(x.id)===String(c.id))+1);
   const campaignCard=c=>{
-    const n=campaignNumber(c), vt=campaignRevenue(c), vs=Number(c.stockValue)||0, profit=vt-vs;
+    const n=campaignNumber(c), vt=campaignRevenue(c), vs=Number(c.stockValue)||0, profit=campaignProfit(c);
     const status=c.status==='active'?'En cours':'Terminée';
     return `<details class="stat campaign-history-card" style="margin:10px 0;padding:14px;border:1px solid #e5eaf2;border-radius:16px">
       <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;list-style:none">
@@ -3022,6 +3054,7 @@ function renderBenefit(){
             <div style="font-size:10px;font-weight:800;color:#475569">VS${n} · VALEUR DU STOCK</div>
             <b style="display:block;font-size:15px;color:#102b55;margin-top:5px;overflow-wrap:anywhere">${money(vs)}</b>
           </div>
+          ${campaignExpenses(c)>0?`<div style="grid-column:1/-1;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:11px;display:flex;justify-content:space-between;gap:10px"><span style="font-size:10px;font-weight:800;color:#991b1b">DÉPENSES DE LA CAMPAGNE</span><b style="font-size:14px;color:#991b1b">${money(campaignExpenses(c))}</b></div>`:''}
           <div style="grid-column:1/-1;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
             <span style="font-size:12px;font-weight:800;color:#166534">B${n} · BÉNÉFICE DE LA CAMPAGNE</span>
             <b style="font-size:17px;color:${profit>=0?'#16a34a':'#ef4444'};white-space:nowrap">${money(profit)}</b>
@@ -3032,8 +3065,8 @@ function renderBenefit(){
     </details>`;
   };
   const n=active?campaignNumber(active):1;
-  const vt=active?campaignRevenue(active):0, vs=active?(Number(active.stockValue)||0):0, profit=vt-vs;
-  const current=active?`<div class="sec-title" style="margin-top:16px">🟢 Nouvelle campagne en cours</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
+  const vt=active?campaignRevenue(active):0, vs=active?(Number(active.stockValue)||0):0, profit=active?campaignProfit(active):0, exp=active?campaignExpenses(active):0;
+  const current=active?`<div class="sec-title" style="margin-top:16px">🟢 Nouvelle campagne en cours</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>${exp>0?`<div class="s" style="margin-top:6px;font-size:11px">Bénéfice = VT − VS − dépenses (${money(exp)})</div>`:''}`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
   const history=campaigns.filter(c=>!active||c.id!==active.id);
   const r=periodRange(benPeriod);
   return `<div class="hdr"><h1>Bénéfices</h1></div>
@@ -4065,7 +4098,7 @@ document.addEventListener('click', e => {
       case 'expenseadd':   openExpenseForm(); break;
       case 'expensesave':  saveExpense(); break;
       case 'expensedel':   askConfirm('Supprimer cette dépense ?', () => { db.expenses = expensesList().filter(e => e.id !== id); saveDB(); render(); toast('Dépense supprimée'); }, 'Supprimer'); break;
-      case 'benpdf':       shareBilanPDF(); break;
+      case 'benpdf':       bilanPreview(); break;
       case 'cashclose': openCashClose(); break;
       case 'savecashclose': saveCashClose(el); break;
       case 'dailyreport': printDailyReport(); break;
