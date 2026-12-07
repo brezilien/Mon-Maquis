@@ -1004,7 +1004,10 @@ function applyConfirmedCampaignSetup(){
 
 function activeCampaign(){return db.campaigns.find(c=>c.id===db.activeCampaignId && c.status==='active')||null;}
 function campaignSales(c){return (db.sales||[]).filter(s=>String(s.campaignId||'')===String(c.id));}
-function campaignRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0),0);}
+function campaignGrossRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0),0);}
+function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.campaignId||'')===String(c.id)).reduce((n,e)=>n+(Number(e.amount)||0),0);}
+/* Vente totale (VT) = ventes de la campagne MOINS les dépenses de la campagne */
+function campaignRevenue(c){return campaignGrossRevenue(c)-campaignExpenses(c);}
 function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s),0);}
 function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+(Number(s.total)||0)-creditRemaining(s),0);}
 function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0);}
@@ -2186,16 +2189,18 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
+const APP_VERSION = '1.0';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261207c'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
   let checking=false;
   const hashOf=t=>{let h=0;for(let i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0;}return String(h);};
-  function showBar(){
+  function showBar(newVer){
     if(document.getElementById('upd-bar')) return;
     const bar=document.createElement('div'); bar.id='upd-bar';
     bar.style.cssText='position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99999;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#102b55;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:800;font-size:14px';
-    bar.innerHTML='<span style="flex:1"><span class="upd-heart">🔄</span> Nouvelle version disponible</span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">Actualiser</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
+    bar.innerHTML='<span style="flex:1"><span class="upd-heart">🔄</span> Nouvelle version disponible'+(newVer?' : <b>v'+String(newVer).replace(/[^0-9A-Za-z.\-]/g,'')+'</b>':'')+'<span style="display:block;font-size:11px;font-weight:600;opacity:.8;margin-top:2px">Version actuelle : v'+APP_VERSION+'</span></span><button type="button" id="upd-go" style="padding:9px 14px;border-radius:10px;border:0;background:#22c55e;color:#fff;font-weight:900">Actualiser</button><button type="button" id="upd-no" style="padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:900">✕</button>';
     document.body.appendChild(bar);
     bar.querySelector('#upd-go').onclick=reloadNow;
     bar.querySelector('#upd-no').onclick=()=>bar.remove();
@@ -2213,10 +2218,11 @@ document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.c
     try{
       const path=location.pathname.endsWith('/')||location.pathname.endsWith('.html')?location.pathname:location.pathname+'/';
       const r=await fetch(path+'?_='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
-      const h=hashOf(await r.text());
-      const mine=sessionStorage.getItem('mm_ver');
-      if(!mine){ sessionStorage.setItem('mm_ver',h); if(manual===true) toast('✅ Application à jour'); return; }
-      if(mine!==h){ showBar(); if(manual===true) reloadNow(); }
+      const txt=await r.text();
+      const mm=txt.match(/const APP_BUILD = '([^']+)'/);
+      const remote=mm?mm[1]:hashOf(txt);
+      const vm=txt.match(/const APP_VERSION = '([^']+)'/);
+      if(remote!==APP_BUILD){ showBar(vm?vm[1]:''); if(manual===true) reloadNow(); }
       else if(manual===true) toast('✅ Application à jour');
     }catch(e){ if(manual===true) toast('Vérification impossible'); } finally{ checking=false; }
   }
@@ -2352,6 +2358,8 @@ function cashInRange(r){
 }
 function pendingCreditsTotal(){ return (db.sales||[]).reduce((a,s) => a + creditRemaining(s), 0); }
 function pendingDebtors(){ return (db.sales||[]).filter(s => creditRemaining(s) > 0); }
+/* Nombre de clients débiteurs : un créancier = un client, même avec plusieurs factures (noms comparés sans majuscules/accents/espaces en trop) */
+function pendingDebtorCount(){ const seen={}; pendingDebtors().forEach(s=>{ seen[debtorKey(s.debtorName)]=1; }); return Object.keys(seen).length; }
 function benStats(r){
   const sales = salesIn(r), exps = expensesIn(r);
   const revenue = sales.reduce((a,s) => a + (Number(s.total)||0), 0);
@@ -2458,7 +2466,7 @@ function benDashboardHTML(){
   const r = periodRange(benPeriod), st = benStats(r);
   const pill = (id, label) => `<button type="button" data-act="benperiod" data-id="${id}" style="flex:1;padding:10px 4px;border-radius:12px;border:2px solid ${benPeriod===id?'#102b55':'#e5e5ea'};background:${benPeriod===id?'#102b55':'#fff'};color:${benPeriod===id?'#fff':'#102b55'};font-weight:800;font-size:13px">${label}</button>`;
   const tile = (label, val, sub, color) => `<div style="background:#fff;border:1.5px solid ${color};border-radius:14px;padding:12px 10px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)"><div style="font-size:10px;font-weight:800;letter-spacing:.4px;color:#64748b;text-transform:uppercase">${label}</div><div style="font-size:17px;font-weight:900;color:${color};margin:4px 0 2px;word-break:break-word">${val}</div><div style="font-size:11px;color:#8e8e93">${sub}</div></div>`;
-  const debtors = pendingDebtors(), pend = pendingCreditsTotal();
+  const debtors = {length: pendingDebtorCount()}, pend = pendingCreditsTotal();
   const stockCost = stockValueForProducts(db.products), immob = stockCost + pend;
   const line = (l, v, c, bold) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #eef0f4;${bold?'font-weight:900;':''}"><span style="color:#475569">${l}</span><b style="color:${c||'#142b45'}">${v}</b></div>`;
   return `
@@ -2506,7 +2514,7 @@ function saveExpense(){
   const date = (localDay(now.toISOString()) === day) ? now : new Date(y, m-1, d, 12, 0, 0);
   const c = activeCampaign();
   expensesList().push({id:uid(), date:date.toISOString(), amount, category:document.getElementById('exp-cat').value || 'Autre', note:document.getElementById('exp-note').value.trim(), campaignId:c ? c.id : ''});
-  saveDB(); closeModal(); render(); toast('✅ Dépense enregistrée');
+  saveDB(); closeModal(); render(); toast(c?'✅ Dépense enregistrée · retirée de la vente totale':'✅ Dépense enregistrée (aucune campagne en cours)');
 }
 
 /* ---------- Bilan PDF ---------- */
@@ -3822,6 +3830,7 @@ function openSettings(){
       </select>
     </label>
     <button class="btn primary full" data-act="savesettings">Enregistrer</button>
+    <div class="s" style="margin-top:10px;text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
     <button class="btn full" data-act="checkupdate" style="margin-top:8px">🔄 Rechercher une mise à jour</button>
   `);
 }
