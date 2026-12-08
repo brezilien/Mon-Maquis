@@ -1592,7 +1592,7 @@ function creditRemaining(s){
   if(s.payment!=='Crédit' || s.creditPaid===true) return 0;
   return Math.max(0,(Number(s.total)||0)-creditPaidAmount(s));
 }
-function salePaymentHTML(s){
+function salePaymentHTML(s,noButtons){
   const rawMethod = String(s.payment || 'Non précisé');
   const method = rawMethod === 'Mobile Money' ? 'Wave' : rawMethod;
   if(method === 'Crédit'){
@@ -1608,7 +1608,7 @@ function salePaymentHTML(s){
       </div>
       ${!paid && got>0 ? `<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:#ffedc2;color:#854d0e;font-size:12px;font-weight:900">Acompte versé : ${money(got)} · Reste dû : ${money(rem)}</div>` : `<div style="margin-top:7px;font-size:12px;font-weight:800;color:${paid?'#15803d':'#92400e'}">Montant dû : ${money(rem||s.total)}</div>`}
       ${history}
-      ${paid ? '' : `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
+      ${(paid||noButtons) ? '' : `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
         ${btn('markcreditpaid','✓ Tout régler','#15803d','#fff')}
         ${btn('partialpay','＋ Acompte','#fff','#15803d','#15803d')}
       </div>`}
@@ -1663,6 +1663,60 @@ function openPartialPay(id){
     if(v<=0) return ovError(ov,'Saisis le montant reçu');
     if(v>rem) return ovError(ov,'Montant supérieur au reste dû');
     ov.remove(); addCreditPayment(id,v);
+  };
+}
+/* Règlement / acompte sur l'ensemble des factures d'un créancier (les plus anciennes d'abord) */
+function debtorOpenSales(key){
+  return (db.sales||[]).filter(s=>creditRemaining(s)>0 && debtorKey(s.debtorName)===key)
+    .slice().sort((a,b)=>new Date(a.date||a.createdAt||0)-new Date(b.date||b.createdAt||0));
+}
+function applyDebtorPayment(key,amount){
+  let left=Math.round(Number(amount)||0); const now=new Date().toISOString(); let n=0;
+  debtorOpenSales(key).forEach(s=>{
+    if(left<=0) return;
+    const rem=creditRemaining(s), pay=Math.min(rem,left); if(pay<=0) return;
+    s.payments=s.payments||[]; s.payments.push({amount:pay,date:now});
+    if(pay>=rem){ s.creditPaid=true; s.creditPaidAt=now; n++; }
+    left-=pay;
+  });
+  saveDB(); render(); refreshDebtorWindowIfOpen();
+  return n;
+}
+function confirmDebtorPayAll(key){
+  const list=debtorOpenSales(key); if(!list.length) return;
+  const total=list.reduce((n,x)=>n+creditRemaining(x),0);
+  const name=(list[0].debtorName||'').trim()||'Client sans nom';
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Confirmer le paiement ?</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div style="font-size:14px;min-width:0;text-align:left"><b>${esc(name)}</b><br>${list.length} factures · ${money(total)}</div>
+      <button type="button" id="cc-wave" aria-label="Scanner pour payer par Wave" style="flex:0 0 auto;height:44px;padding:0 6px 0 12px;border-radius:999px;border:2px solid #08a9e6;background:#fff;display:flex;align-items:center;gap:8px;color:#087fbd;font-weight:900;font-size:14px"><span>Scanner</span><img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:32px;height:32px;border-radius:50%;object-fit:cover"></button>
+    </div>
+    <div id="cc-wave-box" style="display:none;margin-top:8px">${waveCheckoutHTML(total,true)}</div>
+    ${ovButtons('OK')}`);
+  const wb=ov.querySelector('#cc-wave'), box=ov.querySelector('#cc-wave-box');
+  wb.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'block':'none'; wb.style.background=open?'#e0f6ff':'#fff'; };
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{ ov.remove(); applyDebtorPayment(key,total); toast('✓ Toutes les factures de '+name+' sont réglées'); };
+}
+function openDebtorPartial(key){
+  const list=debtorOpenSales(key); if(!list.length) return;
+  const total=list.reduce((n,x)=>n+creditRemaining(x),0);
+  const name=(list[0].debtorName||'').trim()||'Client sans nom';
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Acompte reçu</div>
+    <div style="font-size:14px;margin-bottom:12px"><b>${esc(name)}</b><br>${list.length} factures · Reste dû : <b style="color:#b45309">${money(total)}</b><div class="s" style="margin-top:4px">Réparti sur les factures les plus anciennes d’abord</div></div>
+    <input id="part-amount" type="text" data-money="1" inputmode="numeric" placeholder="Montant reçu" style="${OV_INPUT}">
+    <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
+    ${ovButtons('Enregistrer')}`);
+  const inp=ov.querySelector('#part-amount');
+  inp.addEventListener('input',()=>{
+    const v=Math.round(parseMoney(inp.value)); const e=ov.querySelector('#ov-err');
+    e.style.color=v>total?'#dc2626':'#15803d';
+    e.textContent=v>total?'Montant supérieur au reste dû':(v>0?(v===total?'Toutes les factures seront réglées':'Nouveau reste : '+money(total-v)):'');
+  });
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{
+    const v=Math.round(parseMoney(inp.value));
+    if(v<=0) return ovError(ov,'Saisis le montant reçu');
+    if(v>total) return ovError(ov,'Montant supérieur au reste dû');
+    ov.remove(); applyDebtorPayment(key,v); toast('✓ Acompte de '+money(v)+' enregistré'+(v<total?' · reste '+money(total-v):''));
   };
 }
 function openEditDebtor(id,all){
@@ -1747,14 +1801,10 @@ function debtorWindowHTML(key){
   const btn=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="padding:8px 10px;font-size:12px;font-weight:800;border-radius:10px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
   const inv=list.map(s=>{
     const rem=creditRemaining(s), got=creditPaidAmount(s);
-    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;margin-top:8px;padding:10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:12px;background:#fff">
+    return `<div style="display:block;margin-top:8px;padding:10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:12px;background:#fff">
       <div data-act="saledetail" data-id="${esc(s.id)}" style="min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:6px">
         <div style="font-size:13px;font-weight:800;color:#334155;line-height:1.2">${esc(dayLabelFR(s.date||s.createdAt))}</div>
         <div style="display:inline-flex;align-self:flex-start;padding:4px 8px;border-radius:7px;background:#fff0cf;color:#9a5700;font-size:12px;font-weight:800">${got>0?`Reste ${money(rem)} sur ${money(s.total)}`:`À régler : ${money(rem)}`}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:6px;min-width:108px">
-        ${btn('markcreditpaid',s.id,'✓ Tout régler','#15803d','#fff')}
-        ${btn('partialpay',s.id,'＋ Acompte','#fff','#15803d','#15803d')}
       </div>
     </div>`;
   }).join('');
@@ -1786,15 +1836,22 @@ function pendingCreditsHTML(){
   list.forEach(s=>{ const k=debtorKey(s.debtorName); if(!byDebtor[k]){ byDebtor[k]={key:k,name:(s.debtorName||'').trim()||'Client sans nom',sales:[]}; order.push(byDebtor[k]); } byDebtor[k].sales.push(s); });
   const rows=order.map(g=>{
     const gTotal=g.sales.reduce((n,x)=>n+creditRemaining(x),0);
-    const sub=g.sales.length>1?g.sales.length+' factures':esc(dayLabelFR(g.sales[0].date||g.sales[0].createdAt));
+    const sub=g.sales.length>1?'':esc(dayLabelFR(g.sales[0].date||g.sales[0].createdAt));
     return `<div class="pending-debtor-block" style="padding:10px 0;border-top:1px solid #fde3b0">
       <div data-act="debtoropen" data-id="${esc(g.key)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;cursor:pointer;padding:8px 10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:10px;background:#fff">
         <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
           <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-weight:900;color:#142b45;font-size:16px;line-height:1.25;overflow-wrap:anywhere;min-width:0">${esc(g.name)}</span><button type="button" data-act="editdebtorgroup" data-id="${esc(g.sales[0].id)}" aria-label="Modifier le nom" title="Modifier le nom" style="flex:0 0 auto;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:14px;line-height:1;border-radius:8px;border:1px solid #94a3b8;background:#fff">✏️</button></div>
-          <div style="font-size:12px;font-weight:700;color:#64748b">${sub}</div>
+          ${sub?`<div style="font-size:12px;font-weight:700;color:#64748b">${sub}</div>`:''}
         </div>
         <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px"><span style="padding:5px 9px;border-radius:8px;background:#fff0cf;color:#9a5700;font-size:13px;font-weight:900;white-space:nowrap">À régler : ${money(gTotal)}</span><span aria-hidden="true" style="font-size:20px;color:#b45309;line-height:1">›</span></div>
       </div>
+      ${(()=>{
+        const one=g.sales.length===1;
+        const bt=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="flex:0 1 auto;min-width:0;padding:5px 12px;font-size:12px;font-weight:800;border-radius:9px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
+        return `<div style="display:flex;gap:6px;margin-top:6px">${one
+          ? bt('markcreditpaid',g.sales[0].id,'✓ Tout régler','#15803d','#fff')+bt('partialpay',g.sales[0].id,'＋ Acompte','#fff','#15803d','#15803d')
+          : bt('debtorpayall',g.key,'✓ Tout régler','#15803d','#fff')+bt('debtorpartial',g.key,'＋ Acompte','#fff','#15803d','#15803d')}</div>`;
+      })()}
     </div>`;
   }).join('');
   const boxStyle='margin:14px 0 20px;padding:12px 14px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb';
@@ -2295,8 +2352,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '1.7';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261208d'; /* identifiant technique de la version */
+const APP_VERSION = '2.2';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261208i'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3943,7 +4000,7 @@ function openSaleDetail(id){
       ${d.toLocaleDateString('fr-FR',{weekday:'long', day:'numeric', month:'long', year:'numeric'})}
       à ${d.toLocaleTimeString('fr-FR',{hour:'2-digit', minute:'2-digit'})}
     </div>
-    ${salePaymentHTML(s)}
+    ${salePaymentHTML(s,true)}
     ${s.items.map(i => `<div class="crow">
       <div class="grow"><div class="t">${Math.max(0,Number(i.qty)||0)}x ${esc(i.name)}</div><div class="s">${money(i.price)} l’unité · quantité : ${Math.max(0,Number(i.qty)||0)} bouteille(s)</div></div>
       <div class="lsum">${money(i.price * i.qty)}</div>
@@ -4290,6 +4347,8 @@ document.addEventListener('click', e => {
       case 'deleteSaleItem': deleteSaleItem(id, Number(el.dataset.index)); break;
       case 'markcreditpaid': confirmCreditPaid(id); break;
       case 'partialpay':   openPartialPay(id); break;
+      case 'debtorpayall': confirmDebtorPayAll(id); break;
+      case 'debtorpartial': openDebtorPartial(id); break;
       case 'pinsettings':  pinSettings(); break;
       case 'pasteimport':  openPasteImport(); break;
       case 'restoreauto':  restoreAuto(id); break;
