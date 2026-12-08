@@ -1793,26 +1793,51 @@ function debtorKey(name){
 /* ---------- Fenêtre « factures d'un créancier » ---------- */
 let currentDebtorKey='';
 function debtorWindowHTML(key){
-  const list=(db.sales||[]).filter(s=>creditRemaining(s)>0 && debtorKey(s.debtorName)===key)
+  const all=(db.sales||[]).filter(s=>s.payment==='Crédit' && debtorKey(s.debtorName)===key);
+  const list=all.filter(s=>creditRemaining(s)>0)
     .slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
   if(!list.length) return '';
   const name=(list[0].debtorName||'').trim()||'Client sans nom';
+  const bought=list.reduce((n,x)=>n+(Number(x.total)||0),0);
+  const paid=list.reduce((n,x)=>n+creditPaidAmount(x),0);
   const total=list.reduce((n,x)=>n+creditRemaining(x),0);
-  const btn=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="padding:8px 10px;font-size:12px;font-weight:800;border-radius:10px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
   const inv=list.map(s=>{
-    const rem=creditRemaining(s), got=creditPaidAmount(s);
-    return `<div style="display:block;margin-top:8px;padding:10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:12px;background:#fff">
-      <div data-act="saledetail" data-id="${esc(s.id)}" style="min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:6px">
+    const got=creditPaidAmount(s), rem=creditRemaining(s);
+    const prods=(Array.isArray(s.items)?s.items:[]).map(i=>Math.max(0,Number(i.qty)||0)+' '+esc(i.name)).join(' · ');
+    return `<div data-act="saledetail" data-id="${esc(s.id)}" style="display:block;margin-top:8px;padding:10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:12px;background:#fff;cursor:pointer">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
         <div style="font-size:13px;font-weight:800;color:#334155;line-height:1.2">${esc(dayLabelFR(s.date||s.createdAt))}</div>
-        <div style="display:inline-flex;align-self:flex-start;padding:4px 8px;border-radius:7px;background:#fff0cf;color:#9a5700;font-size:12px;font-weight:800">${got>0?`Reste ${money(rem)} sur ${money(s.total)}`:`À régler : ${money(rem)}`}</div>
+        <div style="font-size:14px;font-weight:900;color:#9a5700;white-space:nowrap">${money(s.total)}</div>
       </div>
+      <div style="margin-top:5px;font-size:12px;color:#475569;font-weight:700;overflow-wrap:anywhere">${prods}</div>
+      ${got>0?`<div style="margin-top:5px;font-size:11px;font-weight:800;color:#854d0e">Acompte versé ${money(got)} · Reste ${money(rem)}</div>`:''}
     </div>`;
   }).join('');
-  return `<div class="sheet-h"><h2>Factures de ${esc(name)}</h2><button data-act="close">✕</button></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d">
-      <span style="font-size:13px;font-weight:800;color:#92400e">${list.length} facture${list.length>1?'s':''} en attente</span>
-      <strong style="font-size:16px;color:#9a5700">${money(total)}</strong>
-    </div>${inv}`;
+  const line=(l,v,c)=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;color:#92400e"><span>${l}</span><strong style="color:${c||'#9a5700'}">${v}</strong></div>`;
+  return `<div class="sheet-h"><h2>Facture de ${esc(name)}</h2><button data-act="close">✕</button></div>
+    <div style="display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d">
+      ${line('Total des achats',money(bought))}
+      ${line('Déjà payé',money(paid),'#15803d')}
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:900;color:#9a5700;border-top:1px dashed #fcd34d;padding-top:6px;margin-top:2px"><span>Reste à payer</span><strong>${money(total)}</strong></div>
+    </div>
+    <button type="button" data-act="addorder" data-id="${esc(key)}" style="width:100%;margin-top:10px;padding:11px;border-radius:12px;border:2px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:900;font-size:14px">＋ Ajouter une commande</button>
+    <div style="margin-top:12px;font-size:13px;font-weight:900;color:#142b45">Historique des commandes</div>${inv}`;
+}
+/* « + Ajouter une commande » : ouvre la vente à crédit déjà au nom du créancier */
+let creditOrderFor='';
+function showOrderForBar(){
+  let b=document.getElementById('order-for-bar'); if(b) b.remove();
+  if(!creditOrderFor) return;
+  b=document.createElement('div'); b.id='order-for-bar';
+  b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9000;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#15803d;color:#fff;font-size:13px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+  b.innerHTML='<span style="flex:1;min-width:0;overflow-wrap:anywhere">＋ Commande pour '+esc(creditOrderFor)+' : choisis les produits puis ouvre le panier</span><button type="button" id="order-for-x" aria-label="Annuler" style="border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:4px 9px;font-weight:900">✕</button>';
+  document.body.appendChild(b);
+  b.querySelector('#order-for-x').onclick=()=>{creditOrderFor='';cartCreditName='';b.remove();};
+}
+function startOrderForDebtor(key){
+  const sale=(db.sales||[]).find(x=>x.payment==='Crédit' && debtorKey(x.debtorName)===key); if(!sale) return;
+  creditOrderFor=(sale.debtorName||'').trim(); cartCreditName=creditOrderFor; payMethod='Crédit';
+  closeModal(); currentTab='sell'; render(); showOrderForBar();
 }
 function openDebtorWindow(key){
   currentDebtorKey=key;
@@ -2352,8 +2377,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '2.2';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261208i'; /* identifiant technique de la version */
+const APP_VERSION = '2.4';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261208k'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3456,6 +3481,7 @@ function validateSale(){
   updateCampaignCompletion();
   cart = {};
   cartCreditName = '';
+  if(creditOrderFor){ creditOrderFor=''; showOrderForBar(); }
   saveDB();
   closeModal();
   render();
@@ -4317,7 +4343,8 @@ document.addEventListener('click', e => {
       case 'mixpay':       mixPay = id; mixRenderPay(); break;
       case 'mixvalidate':  validateMixedCase(); break;
       case 'mixclear':     mixQty = {}; mixRefresh(); break;
-      case 'opencart':     cartCreditName = ''; openCart(); break;
+      case 'opencart':     cartCreditName = creditOrderFor || ''; if(creditOrderFor) payMethod = 'Crédit'; openCart(); break;
+      case 'addorder':     startOrderForDebtor(id); break;
       case 'inc':          changeQty(id, +1); break;
       case 'dec':          changeQty(id, -1); break;
       case 'removeitem':   delete cart[id]; openCart(); updateSellDynamic(); break;
