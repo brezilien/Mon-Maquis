@@ -2295,8 +2295,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '1.6';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261208c'; /* identifiant technique de la version */
+const APP_VERSION = '1.7';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261208d'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3551,7 +3551,9 @@ function openProductForm(id){
   pendingProductImage = p.image || null;
   const per = parseInt(p.perCrate) || 12;
   const st = parseInt(p.stock) || 0;
-  const crates = Math.floor(st / per);
+  // Casiers = casiers ravitaillés pour la campagne (bouteilles de départ ÷ bouteilles par casier) ; bouteilles = bouteilles restantes
+  const origB = id ? Math.max(originalProductBottleCount(p), st) : 0;
+  const crates = id ? Math.ceil(origB / per) : Math.floor(st / per);
   modal(`
     <div class="sheet-h"><h2>${id ? 'Modifier le produit' : 'Nouveau produit'}</h2><button data-act="close">✕</button></div>
     <label>Nom du produit
@@ -3584,8 +3586,9 @@ function openProductForm(id){
       </label>
       <label><span>Prix total de vente</span>
         <input id="f-total-sale" type="text" data-money="1" inputmode="numeric" value="${fmtDots(Math.round((Number(p.price)||0) * originalProductBottleCount(p)) || 0)}" placeholder="0" readonly>
-        <input id="f-original-bottles" type="hidden" value="${id ? originalProductBottleCount(p) : 0}">
+        <input id="f-original-bottles" type="hidden" value="${id ? origB : 0}">
         <input id="f-initial-stock" type="hidden" value="${id ? (Number(p.stock)||0) : 0}">
+        <input id="f-initial-crates" type="hidden" value="${id ? crates : 0}">
       </label>
     </div>
     ${id ? `<div class="crate-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button type="button" class="btn emerald" data-act="addcrate" data-id="${id}" style="min-height:42px;padding:7px 5px;font-size:12px;line-height:1.2">＋ Ajouter<br>1 casier</button><button type="button" class="btn danger" data-act="removecrate" data-id="${id}" style="min-height:42px;padding:7px 5px;font-size:12px;line-height:1.2" ${st < per ? 'disabled title="Stock insuffisant pour retirer un casier complet"' : ''}>－ Retirer<br>1 casier</button></div><div class="s" style="text-align:center;margin-top:5px">1 casier = ${per} bouteilles · stock actuel : ${st}</div>` : ''}
@@ -3620,14 +3623,19 @@ function updateUnitCost(){
 function syncFromCrates(){
   const per = parseInt(document.getElementById('f-per').value) || 12;
   const cr = document.getElementById('f-crates').value;
-  document.getElementById('f-bottles').value = cr === '' ? '' : (parseInt(cr) || 0) * per;
+  const init = parseInt(document.getElementById('f-initial-stock')?.value || '0') || 0;
+  const initCrates = parseInt(document.getElementById('f-initial-crates')?.value || '0') || 0;
+  document.getElementById('f-bottles').value = cr === '' ? '' : Math.max(0, init + ((parseInt(cr) || 0) - initCrates) * per);
   updateTotalSale();
 }
 // Bouteilles modifiées -> casiers = nombre de casiers complets
 function syncFromBottles(){
   const per = parseInt(document.getElementById('f-per').value) || 12;
   const b = parseInt(document.getElementById('f-bottles').value) || 0;
-  document.getElementById('f-crates').value = b > 0 ? Math.floor(b / per) : '';
+  const init = parseInt(document.getElementById('f-initial-stock')?.value || '0') || 0;
+  const origB = parseInt(document.getElementById('f-original-bottles')?.value || '0') || 0;
+  const total = origB + b - init;
+  document.getElementById('f-crates').value = (origB > 0 || init > 0) ? (total > 0 ? Math.ceil(total / per) : '') : (b > 0 ? Math.floor(b / per) : '');
   updateTotalSale();
 }
 function crateLabel(p){
