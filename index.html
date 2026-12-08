@@ -2295,8 +2295,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '1.4';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261208a'; /* identifiant technique de la version */
+const APP_VERSION = '1.6';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261208c'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2365,7 +2365,8 @@ function renderHistory(){
       const itemLines=(s.items||[]).map((i,itemIndex)=>`<div style="margin-top:7px;min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--line,#333);border-radius:12px;padding:10px 12px;background:#f5f8fc;color:#142b45;overflow:visible" data-product-palette="${esc(i.productId)}"><div class="row" style="gap:8px;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-width:0"><div class="s" style="font-size:13px;min-width:0;flex:1 1 0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;color:#142b45"><b>${Math.max(0,Number(i.qty)||0)}x ${esc(i.name)}</b></div><div style="font-size:13px;font-weight:800;white-space:normal;flex:0 0 auto;color:#142b45">${money((Number(i.price)||0)*(Number(i.qty)||0))}</div><button type="button" data-act="deleteSaleItem" data-id="${s.id}" data-index="${itemIndex}" aria-label="Supprimer ${esc(i.name)} de cette vente" title="Supprimer ce produit de la vente" style="width:22px;height:22px;min-width:22px;flex:0 0 22px;margin:0;padding:0;border:1px solid #dc6b64;border-radius:6px;background:#ffe3e1;color:#a51d16;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">🗑️</button></div><div class="s" style="font-size:11px;margin-top:4px;color:#29445f;white-space:normal;overflow-wrap:anywhere">${money(i.price)} / bouteille</div></div>`).join('');
       return `<div class="row ${String(s.id)===String(animationSaleId)?'sale-entry':''}" ${String(s.id)===String(animationSaleId)?`data-sale-animation="${esc(s.id)}"`:''} style="width:100%;gap:9px;align-items:center;cursor:pointer" data-act="saledetail" data-id="${s.id}"><div class="grow" style="min-width:0"><div class="t">${dateLabel}</div>${salePaymentHTML(s)}${itemLines}</div></div>`;
     }) : `<div class="sub">Aucune transaction enregistrée pour cette vente.</div>`;
-    return `<details class="old-campaign-card"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:800;list-style-position:inside"><span class="old-campaign-label">${saleLabel(c)}</span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><span style="display:inline-flex;align-items:center;padding:7px 11px;border-radius:9px;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0">${money(campaignCollectedRevenue(c))}</span>${campaignPendingCredit(c)>0?`<span style="font-size:11px;font-weight:700;color:#dc2626">Crédit en attente : ${money(campaignPendingCredit(c))}</span>`:''}</span></summary><div style="margin-top:12px">${rows}</div></details>`;
+    const pend=campaignPendingCredit(c);
+    return `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(c)}</span></span><span class="sale-active-amount-wrap"><span data-active-total="old">${money(campaignCollectedRevenue(c))}</span></span></div>${pend>0?`<div class="sale-active-pending">Crédit en attente : ${money(pend)}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${rows}</div></details></div></div>`;
   }).join('')}</div>` : '';
   const currentProducts = active ? db.products.filter(p=>p.forSale!==false && Number(p.stock)>0).map(p=>{const stock=Math.max(0,Number(p.stock)||0);const stockClass=stock<=2?'critical':stock<=lowThreshold()?'low':'good';return `<div data-product-palette="${esc(p.id)}" style="display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0;padding:9px 11px;border:1px solid #e1e8f0;border-radius:12px;background:#f5f8fc;color:#142b45;overflow:visible"><div style="position:relative;width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center"><div class="ic" style="width:42px;height:42px;display:grid;place-items:center">${p.image?`<img src="${p.image}" alt="${esc(p.name)}" style="width:42px;height:42px;object-fit:contain;border-radius:8px">`:'🥤'}</div><span class="sales-stock-dot ${stockClass}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="grow" style="min-width:0;flex:1 1 auto"><div class="t" style="white-space:normal;overflow-wrap:anywhere;color:#142b45">${esc(p.name)}</div></div><div class="badge">${money(p.price)}</div></div>`;}).join('') : '';
   const activeSales = active ? campaignSales(active).filter(s=>Array.isArray(s.items) && s.items.length>0).slice().sort((a,b)=>{
@@ -3583,7 +3584,8 @@ function openProductForm(id){
       </label>
       <label><span>Prix total de vente</span>
         <input id="f-total-sale" type="text" data-money="1" inputmode="numeric" value="${fmtDots(Math.round((Number(p.price)||0) * originalProductBottleCount(p)) || 0)}" placeholder="0" readonly>
-        <input id="f-original-bottles" type="hidden" value="${originalProductBottleCount(p)}">
+        <input id="f-original-bottles" type="hidden" value="${id ? originalProductBottleCount(p) : 0}">
+        <input id="f-initial-stock" type="hidden" value="${id ? (Number(p.stock)||0) : 0}">
       </label>
     </div>
     ${id ? `<div class="crate-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button type="button" class="btn emerald" data-act="addcrate" data-id="${id}" style="min-height:42px;padding:7px 5px;font-size:12px;line-height:1.2">＋ Ajouter<br>1 casier</button><button type="button" class="btn danger" data-act="removecrate" data-id="${id}" style="min-height:42px;padding:7px 5px;font-size:12px;line-height:1.2" ${st < per ? 'disabled title="Stock insuffisant pour retirer un casier complet"' : ''}>－ Retirer<br>1 casier</button></div><div class="s" style="text-align:center;margin-top:5px">1 casier = ${per} bouteilles · stock actuel : ${st}</div>` : ''}
@@ -3601,8 +3603,11 @@ function formStock(){
 // Casiers (ou bouteilles par casier) modifiés -> bouteilles = casiers × bouteilles par casier
 function updateTotalSale(){
   // Utilise le nombre total de bouteilles de départ, jamais le stock restant après les ventes.
+  // Bouteilles de départ déjà enregistrées + bouteilles ajoutées (ou retirées) dans cette fenêtre : les anciennes ne sont jamais recomptées.
   const originalField = document.getElementById('f-original-bottles');
-  const bottles = Math.max(0, parseInt(originalField?.value || '0') || 0);
+  const initField = document.getElementById('f-initial-stock');
+  const typed = parseInt(document.getElementById('f-bottles')?.value || '0') || 0;
+  const bottles = Math.max(0, (parseInt(originalField?.value || '0') || 0) + typed - (parseInt(initField?.value || '0') || 0));
   const unitPrice = Math.max(0, parseMoney(document.getElementById('f-price').value));
   const field = document.getElementById('f-total-sale');
   if(field) field.value = fmtDots(Math.round(unitPrice * bottles));
@@ -3648,7 +3653,8 @@ function saveProduct(id){
   if(id){
     const p = db.products.find(x => x.id === id);
     if(p){
-      const totalBottles = originalProductBottleCount(p);
+      const initial = parseInt(document.getElementById('f-initial-stock')?.value || '') ;
+      const totalBottles = Math.max(f.total, originalProductBottleCount(p) + (Number.isFinite(initial) ? f.total - initial : 0));
       data.totalBottles = totalBottles;
       data.totalSale = data.price * totalBottles;
       Object.assign(p, data);
