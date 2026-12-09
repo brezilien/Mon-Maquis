@@ -1230,8 +1230,8 @@ function openQuickSale(id){
   if((p.stock || 0) <= 0){ toast('Stock épuisé'); return; }
   quickSaleId = id;
   quickSaleQty = 1;
-  quickPayMethod = 'Espèces';
-  quickCreditName = '';
+  quickPayMethod = creditOrderFor ? 'Crédit' : 'Espèces';
+  quickCreditName = creditOrderFor || '';
   quickSaleDone = false;
   renderQuickSale();
 }
@@ -1283,9 +1283,11 @@ function validateQuickSale(){
     id: uid(), date: new Date().toISOString(), payment: quickPayMethod, creditPaid: quickPayMethod === 'Crédit' ? false : null, debtorName: quickPayMethod === 'Crédit' ? quickCreditName.trim() : '', campaignId: campaign.id, total,
     items: [{productId:p.id, name:p.name, price:Number(p.price)||0, unitCost:(Number(p.cost)||0)/(Number(p.perCrate)||12), qty:quickSaleQty}]
   };
+  sale.items = allocateSaleItems(sale.items); sale.campaignId = (sale.items[0]&&sale.items[0].campaignId) || sale.campaignId;
   db.sales.unshift(sale);
   p.stock -= quickSaleQty;
   updateCampaignCompletion();
+  if(creditOrderFor){ creditOrderFor=''; showOrderForBar(); }
   quickSaleDone = false;
   quickSaleQty = 1;
   saveDB();
@@ -1830,7 +1832,7 @@ function showOrderForBar(){
   if(!creditOrderFor) return;
   b=document.createElement('div'); b.id='order-for-bar';
   b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9000;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#15803d;color:#fff;font-size:13px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)';
-  b.innerHTML='<span style="flex:1;min-width:0;overflow-wrap:anywhere">＋ Commande pour '+esc(creditOrderFor)+' : choisis les produits puis ouvre le panier</span><button type="button" id="order-for-x" aria-label="Annuler" style="border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:4px 9px;font-weight:900">✕</button>';
+  b.innerHTML='<span style="flex:1;min-width:0;overflow-wrap:anywhere">＋ Commande pour '+esc(creditOrderFor)+' : touche un produit (ou le casier mixte) pour ajouter la commande</span><button type="button" id="order-for-x" aria-label="Annuler" style="border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:4px 9px;font-weight:900">✕</button>';
   document.body.appendChild(b);
   b.querySelector('#order-for-x').onclick=()=>{creditOrderFor='';cartCreditName='';b.remove();};
 }
@@ -2377,8 +2379,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '2.4';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261208k'; /* identifiant technique de la version */
+const APP_VERSION = '2.5';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261209a'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3529,7 +3531,7 @@ function mixRefresh(){
 }
 function openMixedCase(reset){
   if(!activeCampaign()){ toast('Aucune campagne active. L’administrateur doit démarrer une nouvelle vente.'); return; }
-  if(reset){ mixQty = {}; mixPay = 'Espèces'; mixCreditName = ''; }
+  if(reset){ mixQty = {}; mixPay = creditOrderFor ? 'Crédit' : 'Espèces'; mixCreditName = creditOrderFor || ''; }
   const prods = mixProducts();
   if(!prods.length){ toast('Aucun produit en vente'); return; }
   const rows = prods.map(p => {
@@ -3594,6 +3596,7 @@ function validateMixedCase(){
   items.forEach(({p, qty}) => { p.stock = Math.max(0, p.stock - qty); });
   updateCampaignCompletion();
   mixQty = {}; mixCreditName = ''; mixPay = 'Espèces';
+  if(creditOrderFor){ creditOrderFor=''; showOrderForBar(); }
   saveDB();
   closeModal();
   render();
