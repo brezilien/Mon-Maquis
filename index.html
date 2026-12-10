@@ -1727,6 +1727,44 @@ function openDebtorPartial(key){
     ov.remove(); applyDebtorPayment(key,v); toast('✓ Acompte de '+money(v)+' enregistré'+(v<total?' · reste '+money(total-v):''));
   };
 }
+/* ---------- Numéro de téléphone du créancier + rappel par SMS ---------- */
+function debtorPhone(key){ db.debtorPhones=db.debtorPhones||{}; return db.debtorPhones[key]||''; }
+function cleanPhone(v){
+  let n=String(v||'').replace(/[^\d+]/g,'');
+  if(/^0\d{9}$/.test(n)) n='+225'+n;         /* numéro ivoirien à 10 chiffres */
+  else if(/^\d{10,}$/.test(n)) n='+'+n;
+  return n;
+}
+function openDebtorPhone(key){
+  const name=((db.sales||[]).find(x=>x.payment==='Crédit'&&debtorKey(x.debtorName)===key)||{}).debtorName||'';
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">Numéro de ${esc(name)}</div>
+    <div class="s" style="margin-bottom:10px">Pour le rappeler par SMS ou par appel</div>
+    <input id="debtor-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="Ex. 07 01 02 03 04" style="${OV_INPUT}">
+    <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
+    ${ovButtons('Enregistrer')}`);
+  const inp=ov.querySelector('#debtor-phone'); inp.value=debtorPhone(key);
+  setTimeout(()=>inp.focus(),50);
+  const go=()=>{
+    const v=inp.value.trim(); db.debtorPhones=db.debtorPhones||{};
+    if(!v){ delete db.debtorPhones[key]; }
+    else { const n=cleanPhone(v); if(n.replace(/\D/g,'').length<8) return ovError(ov,'Numéro trop court'); db.debtorPhones[key]=n; }
+    saveDB(); ov.remove(); refreshDebtorWindowIfOpen(); toast(v?'✓ Numéro enregistré':'Numéro supprimé');
+  };
+  ov.querySelector('#credit-confirm-ok').onclick=go;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter') go();});
+}
+function debtorReminderText(key){
+  const list=(db.sales||[]).filter(x=>x.payment==='Crédit'&&creditRemaining(x)>0&&debtorKey(x.debtorName)===key);
+  const total=list.reduce((n,x)=>n+creditRemaining(x),0);
+  const name=((list[0]||{}).debtorName||'').trim();
+  const shop=(db.settings&&db.settings.shopName)||'notre boutique';
+  return 'Bonjour'+(name?' '+name:'')+', petit rappel : il vous reste '+money(total)+' à régler chez '+shop+'. Paiement par Wave : '+WAVE_PAYMENT_URL+' Merci !';
+}
+function sendDebtorSMS(key){
+  const ph=debtorPhone(key); if(!ph){ openDebtorPhone(key); return; }
+  location.href='sms:'+ph+'?&body='+encodeURIComponent(debtorReminderText(key));
+}
+function callDebtor(key){ const ph=debtorPhone(key); if(!ph){ openDebtorPhone(key); return; } location.href='tel:'+ph; }
 function openEditDebtor(id,all){
   const s=(db.sales||[]).find(x=>String(x.id)===String(id));
   if(!s) return;
@@ -1739,7 +1777,7 @@ function openEditDebtor(id,all){
   const go=()=>{
     const v=inp.value.trim();
     if(!v) return ovError(ov,'Saisis le nom du client');
-    if(all){ const k=debtorKey(s.debtorName); (db.sales||[]).forEach(x=>{ if(x.payment==='Crédit' && debtorKey(x.debtorName)===k) x.debtorName=v; }); if(currentDebtorKey===k) currentDebtorKey=debtorKey(v); }
+    if(all){ const k=debtorKey(s.debtorName); db.debtorPhones=db.debtorPhones||{}; if(db.debtorPhones[k]&&debtorKey(v)!==k){ db.debtorPhones[debtorKey(v)]=db.debtorPhones[k]; delete db.debtorPhones[k]; } (db.sales||[]).forEach(x=>{ if(x.payment==='Crédit' && debtorKey(x.debtorName)===k) x.debtorName=v; }); if(currentDebtorKey===k) currentDebtorKey=debtorKey(v); }
     else s.debtorName=v;
     saveDB(); ov.remove(); render(); refreshDetailIfOpen(id); toast('✓ Nom modifié'+(all?' sur toutes ses factures':''));
   };
@@ -1828,6 +1866,10 @@ function debtorWindowHTML(key){
       ${line('Déjà payé',money(paid),'#15803d')}
       <div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:900;color:#9a5700;border-top:1px dashed #fcd34d;padding-top:6px;margin-top:2px"><span>Reste à payer</span><strong>${money(total)}</strong></div>
     </div>
+    ${(()=>{const ph=debtorPhone(key); const b=(act,l,bg,fg)=>`<button type="button" data-act="${act}" data-id="${esc(key)}" style="flex:0 1 auto;padding:6px 12px;font-size:12px;font-weight:800;border-radius:9px;border:1px solid ${fg};background:${bg};color:${fg};white-space:nowrap">${l}</button>`;
+      return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">${ph
+        ? b('debtorsms','💬 Rappeler par SMS','#2563eb','#fff')+b('debtorcall','📞 Appeler','#fff','#2563eb')+b('debtorphone','✏️ '+esc(ph),'#fff','#64748b')
+        : b('debtorphone','📱 Ajouter son numéro','#fff','#2563eb')}</div>`;})()}
     <button type="button" data-act="addorder" data-id="${esc(key)}" style="width:100%;margin-top:10px;padding:11px;border-radius:12px;border:2px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:900;font-size:14px">＋ Ajouter une commande</button>
     <div style="margin-top:12px;font-size:13px;font-weight:900;color:#142b45">Historique des commandes</div>${inv}`;
 }
@@ -1855,7 +1897,7 @@ function openDebtorWindow(key){
 function refreshDebtorWindowIfOpen(){
   const m=document.getElementById('modal');
   if(!currentDebtorKey||!m||!m.classList.contains('open')) return;
-  const t=m.querySelector('h2')?.textContent||''; if(t.indexOf('Factures de ')!==0) return;
+  const t=m.querySelector('h2')?.textContent||''; if(t.indexOf('Facture')!==0) return;
   const h=debtorWindowHTML(currentDebtorKey);
   if(h) modal(h); else { currentDebtorKey=''; closeModal(); }
 }
@@ -2385,8 +2427,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '2.7';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261210b'; /* identifiant technique de la version */
+const APP_VERSION = '2.9';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261210d'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2421,6 +2463,8 @@ const APP_BUILD = '20261210b'; /* identifiant technique de la version */
       const vm=txt.match(/const APP_VERSION = '([^']+)'/);
       if(remote!==APP_BUILD){
         const v=vm?String(vm[1]).replace(/[^0-9A-Za-z.\-]/g,''):'';
+        window.mmNewVer=v||'nouvelle';
+        const ub=document.getElementById('upd-btn'); if(ub){ ub.textContent='⬇️ Actualiser vers v'+window.mmNewVer; ub.style.background='#15803d'; ub.style.color='#fff'; }
         if(manual===true){
           const shown=st('<div style="color:#15803d;font-size:14px">🔄 Version disponible'+(v?' : <b>v'+v+'</b>':'')+'</div><button type="button" id="upd-install" class="btn primary full" style="margin-top:8px">⬇️ Installer'+(v?' v'+v:'')+'</button>');
           if(shown){ document.getElementById('upd-install').onclick=reloadNow; } else { showBar(v); toast('Nouvelle version disponible'+(v?' : v'+v:'')); }
@@ -2430,6 +2474,7 @@ const APP_BUILD = '20261210b'; /* identifiant technique de la version */
     }catch(e){ if(manual===true && !st('<span style="color:#dc2626">Vérification impossible</span>')) toast('Vérification impossible'); } finally{ checking=false; }
   }
   window.mmCheckUpdate=checkUpdate;
+  window.mmReloadNow=reloadNow;
   window.addEventListener('load',()=>setTimeout(checkUpdate,2000));
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
   window.addEventListener('pageshow',()=>checkUpdate());
@@ -4108,7 +4153,7 @@ function openSettings(){
     </label>
     <button class="btn primary full" data-act="savesettings">Enregistrer</button>
     <div class="s" style="margin-top:10px;text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
-    <button class="btn full" data-act="checkupdate" style="margin-top:8px">🔄 Rechercher une mise à jour</button>
+    <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin-top:8px;${window.mmNewVer?'background:#15803d;color:#fff':''}">${window.mmNewVer?'⬇️ Actualiser vers v'+esc(window.mmNewVer):'🔄 Rechercher une mise à jour'}</button>
     <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px"></div>
   `);
 }
@@ -4362,6 +4407,9 @@ document.addEventListener('click', e => {
       case 'mixclear':     mixQty = {}; mixRefresh(); break;
       case 'opencart':     cartCreditName = creditOrderFor || ''; if(creditOrderFor) payMethod = 'Crédit'; openCart(); break;
       case 'addorder':     startOrderForDebtor(id); break;
+      case 'debtorsms':    sendDebtorSMS(id); break;
+      case 'debtorcall':   callDebtor(id); break;
+      case 'debtorphone':  openDebtorPhone(id); break;
       case 'inc':          changeQty(id, +1); break;
       case 'dec':          changeQty(id, -1); break;
       case 'removeitem':   delete cart[id]; openCart(); updateSellDynamic(); break;
@@ -4401,7 +4449,7 @@ document.addEventListener('click', e => {
         db.meta=db.meta||{}; db.meta.snoozeUntil=new Date(Date.now()+4*3600*1000).toISOString();
         saveDB(); render(); break;
       case 'delsale':      deleteSale(id); break;
-      case 'checkupdate':  if(window.mmCheckUpdate) mmCheckUpdate(true); else toast('Mise à jour automatique : disponible depuis le lien web'); break;
+      case 'checkupdate':  if(window.mmNewVer && window.mmReloadNow){ window.mmReloadNow(); break; } if(window.mmCheckUpdate) mmCheckUpdate(true); else toast('Mise à jour automatique : disponible depuis le lien web'); break;
       case 'cancelsale':   cancelSale(id); break;
       case 'lowlist':      openLowStock(); break;
       case 'receipt':      openReceipt(id); break;
