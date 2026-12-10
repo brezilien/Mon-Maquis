@@ -1003,6 +1003,12 @@ function applyConfirmedCampaignSetup(){
 }
 
 function activeCampaign(){return db.campaigns.find(c=>c.id===db.activeCampaignId && c.status==='active')||null;}
+/* Campagne affichée dans Ventes / Bénéfices : la campagne en cours, sinon la dernière terminée (rien ne disparaît à la clôture) */
+function displayCampaign(){
+  const a=activeCampaign(); if(a) return a;
+  const closed=(db.campaigns||[]).filter(c=>c.status==='closed').sort((x,y)=>new Date(y.closedAt||y.createdAt||0)-new Date(x.closedAt||x.createdAt||0));
+  return closed[0]||null;
+}
 /* Chaque ligne d'une vente appartient à la campagne du stock réellement vendu (item.campaignId) ; les anciennes ventes gardent leur campagne globale. */
 function saleShareFor(s,c){
   const items=Array.isArray(s.items)?s.items:[];
@@ -1473,14 +1479,14 @@ function renderSell(){
 function gridHTML(){
   const q = searchTerm.trim().toLowerCase();
   const campaign=activeCampaign();
-  if(!campaign) return `<div class="empty">La vente est terminée. L’administrateur doit charger un nouveau stock et démarrer une nouvelle campagne.</div>`;
+  const endedBanner = campaign ? '' : `<div class="empty" style="margin:0 0 10px;padding:10px 12px">🏁 La vente est terminée. Charge un nouveau stock pour démarrer une nouvelle campagne.</div>`;
   // Garder tous les produits validés en vente visibles, même lorsque leur stock est épuisé.
   const prods = db.products.filter(p => p.forSale !== false && (!q || p.name.toLowerCase().includes(q)));
   if(!db.products.some(p => p.forSale !== false)){
     return `<div class="empty">Aucun produit en vente.<br>Ajoutez des produits puis validez leur mise en vente dans l'onglet <b>Produits</b>.</div>`;
   }
   if(!prods.length) return `<div class="empty">Aucun résultat pour « ${esc(searchTerm)} »</div>`;
-  return `<div class="grid">` + prods.map(p => {
+  return endedBanner + `<div class="grid">` + prods.map(p => {
     const inCart = cart[p.id] || 0;
     const avail = p.stock - inCart;
     const cls = avail <= 0 ? 'out critical' : avail <= 2 ? 'critical' : avail <= lowThreshold() ? 'low' : 'good';
@@ -2379,8 +2385,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '2.5';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261209a'; /* identifiant technique de la version */
+const APP_VERSION = '2.7';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261210b'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2403,8 +2409,9 @@ const APP_BUILD = '20261209a'; /* identifiant technique de la version */
   }
   /* manual=true : bouton « Rechercher une mise à jour » */
   async function checkUpdate(manual){
-    if(checking) return; if(!navigator.onLine){ if(manual===true) toast('Pas de connexion internet'); return; }
-    checking=true;
+    const st=html=>{ const e=document.getElementById('upd-status'); if(e&&manual===true) e.innerHTML=html; return !!e; };
+    if(checking) return; if(!navigator.onLine){ if(manual===true && !st('<span style="color:#dc2626">Pas de connexion internet</span>')) toast('Pas de connexion internet'); return; }
+    checking=true; st('<span style="color:#475569">⏳ Recherche en cours…</span>');
     try{
       const path=location.pathname.endsWith('/')||location.pathname.endsWith('.html')?location.pathname:location.pathname+'/';
       const r=await fetch(path+'?_='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
@@ -2412,9 +2419,15 @@ const APP_BUILD = '20261209a'; /* identifiant technique de la version */
       const mm=txt.match(/const APP_BUILD = '([^']+)'/);
       const remote=mm?mm[1]:hashOf(txt);
       const vm=txt.match(/const APP_VERSION = '([^']+)'/);
-      if(remote!==APP_BUILD){ showBar(vm?vm[1]:''); if(manual===true){ try{closeModal();}catch(e){} toast('Nouvelle version disponible'+(vm?' : v'+vm[1]:'')); } }
-      else if(manual===true) toast('✅ Application à jour');
-    }catch(e){ if(manual===true) toast('Vérification impossible'); } finally{ checking=false; }
+      if(remote!==APP_BUILD){
+        const v=vm?String(vm[1]).replace(/[^0-9A-Za-z.\-]/g,''):'';
+        if(manual===true){
+          const shown=st('<div style="color:#15803d;font-size:14px">🔄 Version disponible'+(v?' : <b>v'+v+'</b>':'')+'</div><button type="button" id="upd-install" class="btn primary full" style="margin-top:8px">⬇️ Installer'+(v?' v'+v:'')+'</button>');
+          if(shown){ document.getElementById('upd-install').onclick=reloadNow; } else { showBar(v); toast('Nouvelle version disponible'+(v?' : v'+v:'')); }
+        } else showBar(v);
+      }
+      else if(manual===true){ if(!st('<span style="color:#15803d">✅ Application à jour (v'+APP_VERSION+')</span>')) toast('✅ Application à jour'); }
+    }catch(e){ if(manual===true && !st('<span style="color:#dc2626">Vérification impossible</span>')) toast('Vérification impossible'); } finally{ checking=false; }
   }
   window.mmCheckUpdate=checkUpdate;
   window.addEventListener('load',()=>setTimeout(checkUpdate,2000));
@@ -2435,7 +2448,7 @@ window.addEventListener('pageshow',e=>{ if(e.persisted && pinSet() && !coverShow
 
 /* ---------- ONGLET VENTES ---------- */
 function renderHistory(){
-  const active = activeCampaign();
+  const active = displayCampaign();
   const campaigns = (db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const numbered = campaigns.filter(c=>c.status!=='queued');
   const saleNum = c => Math.max(1, numbered.findIndex(x=>String(x.id)===String(c.id))+1);
@@ -2452,7 +2465,7 @@ function renderHistory(){
     const pend=campaignPendingCredit(c);
     return `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(c)}</span></span><span class="sale-active-amount-wrap"><span data-active-total="old">${money(campaignCollectedRevenue(c))}</span></span></div>${pend>0?`<div class="sale-active-pending">Crédit en attente : ${money(pend)}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${rows}</div></details></div></div>`;
   }).join('')}</div>` : '';
-  const currentProducts = active ? db.products.filter(p=>p.forSale!==false && Number(p.stock)>0).map(p=>{const stock=Math.max(0,Number(p.stock)||0);const stockClass=stock<=2?'critical':stock<=lowThreshold()?'low':'good';return `<div data-product-palette="${esc(p.id)}" style="display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0;padding:9px 11px;border:1px solid #e1e8f0;border-radius:12px;background:#f5f8fc;color:#142b45;overflow:visible"><div style="position:relative;width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center"><div class="ic" style="width:42px;height:42px;display:grid;place-items:center">${p.image?`<img src="${p.image}" alt="${esc(p.name)}" style="width:42px;height:42px;object-fit:contain;border-radius:8px">`:'🥤'}</div><span class="sales-stock-dot ${stockClass}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="grow" style="min-width:0;flex:1 1 auto"><div class="t" style="white-space:normal;overflow-wrap:anywhere;color:#142b45">${esc(p.name)}</div></div><div class="badge">${money(p.price)}</div></div>`;}).join('') : '';
+  const currentProducts = active ? db.products.filter(p=>p.forSale!==false && (active.status!=='active' || Number(p.stock)>0)).map(p=>{const stock=Math.max(0,Number(p.stock)||0);const stockClass=stock<=2?'critical':stock<=lowThreshold()?'low':'good';return `<div data-product-palette="${esc(p.id)}" style="display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0;padding:9px 11px;border:1px solid #e1e8f0;border-radius:12px;background:#f5f8fc;color:#142b45;overflow:visible"><div style="position:relative;width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center"><div class="ic" style="width:42px;height:42px;display:grid;place-items:center">${p.image?`<img src="${p.image}" alt="${esc(p.name)}" style="width:42px;height:42px;object-fit:contain;border-radius:8px">`:'🥤'}</div><span class="sales-stock-dot ${stockClass}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="grow" style="min-width:0;flex:1 1 auto"><div class="t" style="white-space:normal;overflow-wrap:anywhere;color:#142b45">${esc(p.name)}</div></div><div class="badge">${money(p.price)}</div></div>`;}).join('') : '';
   const activeSales = active ? campaignSales(active).filter(s=>Array.isArray(s.items) && s.items.length>0).slice().sort((a,b)=>{
     return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0); // jour par jour ; crédits impayés en premier dans chaque jour
   }) : [];
@@ -2467,14 +2480,14 @@ function renderHistory(){
     </div>`;
   },{pendingFirst:true}) : '';
   // Même "box" que les anciennes ventes : les produits achetés sont regroupés dans un bloc repliable.
-  const activeBoxHTML = active ? `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(active)} en cours</span></span><span class="sale-active-amount-wrap"><span data-active-total="1">${money(campaignCollectedRevenue(active))}</span></span></div>${campaignPendingCredit(active)>0?`<div class="sale-active-pending">Crédit en attente : ${money(campaignPendingCredit(active))}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${activeSalesHTML||'<div class="sub">Aucun produit acheté pour le moment.</div>'}</div></details></div></div>` : '';
+  const activeBoxHTML = active ? `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(active)} ${active.status==='active'?'en cours':'terminée'}</span></span><span class="sale-active-amount-wrap"><span data-active-total="1">${money(campaignCollectedRevenue(active))}</span></span></div>${campaignPendingCredit(active)>0?`<div class="sale-active-pending">Crédit en attente : ${money(campaignPendingCredit(active))}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${activeSalesHTML||'<div class="sub">Aucun produit acheté pour le moment.</div>'}</div></details></div></div>` : '';
   return `
     <div class="hdr"><h1>Ventes</h1></div>
     ${backupBannerHTML()}
     ${pendingCreditsHTML()}
     <section id="sales-history-group" style="margin:14px 0;padding:0 12px 12px;border:0;border-radius:14px;background:transparent">
       <div class="new-sale-products">
-        ${active ? `<div class="sub">Produits actuellement en vente · ${esc(active.name||'Campagne en cours')}</div>${currentProducts||'<div class="empty">Aucun produit actuellement en vente.</div>'}` : `<div class="empty">Aucune campagne active pour le moment.</div>`}
+        ${active ? `<div class="sub">${active.status==='active'?'Produits actuellement en vente':'Produits de la dernière vente'} · ${esc(active.name||'Campagne')}</div>${currentProducts||'<div class="empty">Aucun produit actuellement en vente.</div>'}` : `<div class="empty">Aucune campagne active pour le moment.</div>`}
       </div>
       <div class="sales-history-container">
         <div class="sales-history-container-title">📚 Historique des ventes</div>
@@ -3215,7 +3228,7 @@ function renderBenefit(){
   refreshDerived();
   db.expenses=Array.isArray(db.expenses)?db.expenses:[];
   db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
-  const active=activeCampaign();
+  const active=displayCampaign();
   const campaigns=(db.campaigns||[]).slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
   const ordered=(db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const campaignNumber=c=>Math.max(1,ordered.findIndex(x=>String(x.id)===String(c.id))+1);
@@ -3259,7 +3272,7 @@ function renderBenefit(){
   };
   const n=active?campaignNumber(active):1;
   const vt=active?campaignRevenue(active):0, vs=active?(Number(active.stockValue)||0):0, profit=active?campaignProfit(active):0, exp=active?campaignExpenses(active):0;
-  const current=active?`<div class="sec-title" style="margin-top:16px">🟢 Nouvelle campagne en cours</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
+  const current=active?`<div class="sec-title" style="margin-top:16px">${active.status==='active'?'🟢 Nouvelle campagne en cours':'🏁 Dernière campagne terminée'}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
   const history=campaigns.filter(c=>!active||c.id!==active.id);
   const r=periodRange(benPeriod);
   return `<div class="hdr"><h1>Bénéfices</h1></div>
@@ -4096,6 +4109,7 @@ function openSettings(){
     <button class="btn primary full" data-act="savesettings">Enregistrer</button>
     <div class="s" style="margin-top:10px;text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
     <button class="btn full" data-act="checkupdate" style="margin-top:8px">🔄 Rechercher une mise à jour</button>
+    <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px"></div>
   `);
 }
 
