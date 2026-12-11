@@ -1061,6 +1061,7 @@ function updateCampaignCompletion(){
   const c=activeCampaign(); if(!c) return;
   const tracked=(c.openingStock||[]).filter(x=>Number(x.quantity)>0);
   if(!tracked.length) return;
+  if((db.pendingOrders||[]).some(o=>String(o.campaignId)===String(c.id)||(o.items||[]).some(i=>String(i.campaignId)===String(c.id)))) return; /* une commande en attente de paiement garde la campagne ouverte */
   const exhausted=tracked.every(x=>{const p=db.products.find(z=>z.id===x.productId);return !p || Number(p.stock)<=0 || campaignRemaining(c,x.productId)<=0;});
   if(exhausted){
     c.status='closed';c.closedAt=new Date().toISOString();db.activeCampaignId=null;db.meta=db.meta||{};db.meta.exportPrompt=true;db.meta.snoozeUntil=null;
@@ -1261,13 +1262,14 @@ function renderQuickSale(){
     <div class="total-line" style="border-top:1px solid #eee"><span>Prix total</span><span style="color:#102b55">${money(total)}</span></div>
     <div style="font-size:13px;font-weight:700;color:#8e8e93;margin-top:12px">MOYEN DE PAIEMENT</div>
     <div class="pays">
-      ${['Espèces','Wave','Crédit'].map(m => {
-        const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':'#15803d';
-        const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m;
+      ${['Espèces','Wave','Crédit','Attente'].map(m => {
+        const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':m==='Attente'?'#7c3aed':'#15803d';
+        const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m==='Attente'?'⏳ En attente':m;
         return `<button class="pay ${quickPayMethod === m ? 'on' : ''}" data-act="quickpay" data-id="${m}" style="border-color:${quickPayMethod===m?color:'#e5e5ea'};background:${quickPayMethod===m?color:'#fff'};color:${quickPayMethod===m?'#fff':color}">${label}</button>`;
       }).join('')}
     </div>
     ${quickPayMethod === 'Wave' ? waveCheckoutHTML(total) : ''}
+    ${quickPayMethod === 'Attente' ? `<div style="margin-top:10px;font-size:12px;color:#6d28d9;font-weight:700">Pas de nom à saisir : la commande est mise en attente de paiement (ce n’est pas un crédit). Le stock est réservé.</div>` : ''}
     ${quickPayMethod === 'Crédit' ? `<div style="margin-top:10px"><input id="quick-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(quickCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #dc2626;border-radius:10px;font-size:16px;box-sizing:border-box"><div style="font-size:11px;color:#8e8e93;margin-top:4px">Nom du client à crédit</div></div>` : ''}
     <div style="display:flex;gap:9px;margin-top:18px">
       <button class="btn full" data-act="quickquit" style="flex:1;padding:16px">Quitter</button>
@@ -1285,6 +1287,15 @@ function validateQuickSale(){
   if(quickSaleQty < 1 || quickSaleQty > p.stock){ toast('Quantité supérieure au stock disponible'); return; }
   if(quickPayMethod === 'Crédit' && !quickCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('quick-credit-name')?.focus(); return; }
   const total = (Number(p.price) || 0) * quickSaleQty;
+  if(quickPayMethod === 'Attente'){
+    const o = createPendingOrder([{productId:p.id, name:p.name, price:Number(p.price)||0, unitCost:(Number(p.cost)||0)/(Number(p.perCrate)||12), qty:quickSaleQty}], '', total, campaign, false);
+    p.stock -= quickSaleQty;
+    updateCampaignCompletion();
+    if(creditOrderFor){ creditOrderFor=''; showOrderForBar(); }
+    quickSaleDone = false; quickSaleQty = 1; saveDB(); renderQuickSale(); render();
+    toast('⏳ Commande en attente de paiement — ' + money(total));
+    return;
+  }
   const sale = {
     id: uid(), date: new Date().toISOString(), payment: quickPayMethod, creditPaid: quickPayMethod === 'Crédit' ? false : null, debtorName: quickPayMethod === 'Crédit' ? quickCreditName.trim() : '', campaignId: campaign.id, total,
     items: [{productId:p.id, name:p.name, price:Number(p.price)||0, unitCost:(Number(p.cost)||0)/(Number(p.perCrate)||12), qty:quickSaleQty}]
@@ -1901,6 +1912,68 @@ function refreshDebtorWindowIfOpen(){
   const h=debtorWindowHTML(currentDebtorKey);
   if(h) modal(h); else { currentDebtorKey=''; closeModal(); }
 }
+/* ---------- Commandes en attente de paiement (≠ crédit) ---------- */
+function createPendingOrder(items,name,total,campaign,mixed){
+  db.pendingOrders=Array.isArray(db.pendingOrders)?db.pendingOrders:[];
+  const its=allocateSaleItems(items);
+  const o={id:uid(),date:new Date().toISOString(),name:String(name||'').trim(),total,mixed:!!mixed,campaignId:(its[0]&&its[0].campaignId)||campaign.id,items:its};
+  db.pendingOrders.unshift(o); return o;
+}
+function pendingOrdersHTML(){
+  const list=(db.pendingOrders||[]).slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  if(!list.length) return '';
+  const total=list.reduce((n,o)=>n+(Number(o.total)||0),0);
+  const bt=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="flex:0 1 auto;padding:5px 12px;font-size:12px;font-weight:800;border-radius:9px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
+  const rows=list.map(o=>{
+    const prods=(o.items||[]).map(i=>Math.max(0,Number(i.qty)||0)+' '+esc(i.name)).join(' · ');
+    return `<div style="padding:10px;margin-top:8px;border:1px solid #ddd6fe;border-left:5px solid #7c3aed;border-radius:10px;background:#fff">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <div style="min-width:0"><div style="font-weight:900;color:#142b45;font-size:15px;overflow-wrap:anywhere">${esc(o.name||'Commande')}</div><div style="font-size:12px;font-weight:700;color:#64748b">${esc(dayLabelFR(o.date))} · ${esc(new Date(o.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}</div></div>
+        <span style="padding:5px 9px;border-radius:8px;background:#ede9fe;color:#5b21b6;font-size:13px;font-weight:900;white-space:nowrap">${money(o.total)}</span>
+      </div>
+      <div style="margin-top:5px;font-size:12px;color:#475569;font-weight:700;overflow-wrap:anywhere">${prods}</div>
+      <div style="display:flex;gap:6px;margin-top:8px">${bt('pendingpay',o.id,'✓ Encaisser','#7c3aed','#fff')}${bt('pendingcancel',o.id,'Annuler','#fff','#64748b','#cbd5e1')}</div>
+    </div>`;
+  }).join('');
+  return `<section style="margin:12px 0;padding:10px 12px;border:2px solid #c4b5fd;border-radius:14px;background:#f5f3ff">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#5b21b6;font-size:15px">⏳ Commandes en cours de règlement</div><div style="font-weight:900;color:#5b21b6;font-size:13px;white-space:nowrap">${list.length} · ${money(total)}</div></div><div style="font-size:11px;color:#6d28d9;margin:3px 0 2px">Clients présents, pas encore payés. Non comptées dans les ventes tant qu'elles ne sont pas encaissées. Ce ne sont pas des crédits.</div>${rows}</section>`;
+}
+function openPendingPay(id){
+  const o=(db.pendingOrders||[]).find(x=>String(x.id)===String(id)); if(!o) return;
+  let m='Espèces';
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">Encaisser la commande</div>
+    <div style="font-size:14px;margin-bottom:10px"><b>${esc(o.name||'Commande')}</b> · ${money(o.total)}</div>
+    <div class="pays" id="pp-pays"></div><div id="pp-extra"></div>
+    <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
+    ${ovButtons('Valider')}`);
+  const draw=()=>{
+    ov.querySelector('#pp-pays').innerHTML=['Espèces','Wave','Crédit'].map(x=>{
+      const c=x==='Wave'?'#1b75d0':x==='Crédit'?'#dc2626':'#15803d';
+      const lab=x==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:x;
+      return `<button type="button" class="pay ${m===x?'on':''}" data-m="${x}" style="border-color:${m===x?c:'#e5e5ea'};background:${m===x?c:'#fff'};color:${m===x?'#fff':c}">${lab}</button>`;}).join('');
+    ov.querySelector('#pp-extra').innerHTML = m==='Wave' ? waveCheckoutHTML(o.total,true)
+      : m==='Crédit' ? `<input id="pp-name" type="text" maxlength="60" placeholder="Nom du client qui doit" value="${esc(o.name||'')}" style="${OV_INPUT};margin-top:8px">` : '';
+    ov.querySelectorAll('#pp-pays [data-m]').forEach(b=>b.onclick=()=>{m=b.dataset.m;draw();});
+  };
+  draw();
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{
+    let name='';
+    if(m==='Crédit'){ name=(ov.querySelector('#pp-name')?.value||'').trim(); if(!name) return ovError(ov,'Saisis le nom du client qui doit'); }
+    const sale={id:uid(),date:new Date().toISOString(),payment:m,creditPaid:m==='Crédit'?false:null,debtorName:name,campaignId:o.campaignId,mixed:!!o.mixed,total:o.total,orderDate:o.date,items:o.items};
+    db.sales.unshift(sale);
+    db.pendingOrders=db.pendingOrders.filter(x=>x.id!==o.id);
+    updateCampaignCompletion(); saveDB(); ov.remove(); render();
+    toast('✅ Commande encaissée — '+money(o.total)+(m==='Crédit'?' (à crédit)':''));
+  };
+}
+function cancelPendingOrder(id){
+  const o=(db.pendingOrders||[]).find(x=>String(x.id)===String(id)); if(!o) return;
+  askConfirm('Annuler cette commande en attente ? Le stock sera remis en vente.',()=>{
+    (o.items||[]).forEach(i=>{const p=db.products.find(x=>String(x.id)===String(i.productId)); if(p) p.stock=(Number(p.stock)||0)+(Number(i.qty)||0);});
+    db.pendingOrders=db.pendingOrders.filter(x=>x.id!==o.id);
+    saveDB(); render(); toast('Commande annulée — stock remis');
+  },'Annuler la commande');
+}
 function pendingCreditsHTML(){
   const list=(db.sales||[]).filter(s=>creditRemaining(s)>0)
     .slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
@@ -2142,8 +2215,25 @@ function hashStr(str){
   return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
 }
 const pinHash=p=>hashStr('mm|'+p);
+/* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
+let appRole='owner';
+const MANAGER_BLOCKED=['newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
+(function(){
+  const st=document.createElement('style');
+  st.textContent='body.role-manager button[data-act="'+MANAGER_BLOCKED.join('"],body.role-manager button[data-act="')+'"]{display:none!important}'
+    +'#mgr-badge{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9500;background:#7c3aed;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}';
+  document.head.appendChild(st);
+})();
+function isManager(){return appRole==='manager';}
+function applyRole(){
+  document.body.classList.toggle('role-manager',isManager());
+  let b=document.getElementById('mgr-badge');
+  if(isManager()){ if(!b){ b=document.createElement('div'); b.id='mgr-badge'; b.textContent='👤 Gérant'; document.body.appendChild(b); } }
+  else if(b) b.remove();
+  try{ render(); }catch(e){}
+}
 function pinSet(){return !!(db.settings && db.settings.pinHash);}
-function pinStash(){const t=db.settings||{};return {p:t.pinHash,r:t.recoveryHash,i:t.idleMinutes,n:t.ownerName};}
+function pinStash(){const t=db.settings||{};return {p:t.pinHash,r:t.recoveryHash,i:t.idleMinutes,n:t.ownerName,m:t.managerPinHash};}
 function pinRestore(st){
   db.settings=db.settings||{shopName:'Ma Boutique',currency:'FCFA'};
   /* Le code de cet appareil est prioritaire ; sinon on garde celui du fichier importé (jamais de suppression) */
@@ -2151,6 +2241,7 @@ function pinRestore(st){
   if(st.r) db.settings.recoveryHash=st.r;
   if(st.i) db.settings.idleMinutes=st.i;
   if(st.n) db.settings.ownerName=st.n;
+  if(st.m) db.settings.managerPinHash=st.m;
 }
 /* Inactivité : après 2 ou 5 minutes sans toucher l'écran, l'application se ferme (écran de verrouillage ou de reprise) */
 let lastActivity=Date.now();
@@ -2278,7 +2369,11 @@ function showLockScreen(){
   ok.addEventListener('pointerdown',()=>ok.classList.add('pressed'));
   ['pointerup','pointercancel','pointerleave'].forEach(t=>ok.addEventListener(t,()=>ok.classList.remove('pressed')));
   const go=()=>{
-    if(pinHash(inp.value)===db.settings.pinHash){ el.remove(); pinKeepAlive(); }
+    const h=pinHash(inp.value);
+    if(h===db.settings.pinHash || (db.settings.managerPinHash && h===db.settings.managerPinHash)){
+      appRole = (h===db.settings.pinHash) ? 'owner' : 'manager';
+      el.remove(); pinKeepAlive(); applyRole();
+    }
     else{
       inp.value=''; el.querySelector('#lock-err').textContent='Code incorrect';
       const box=el.firstElementChild; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
@@ -2341,16 +2436,36 @@ function editOwnerName(back){
     saveDB(); ov.remove(); toast('✅ Nom enregistré'); if(back) back();
   };
 }
+function openManagerPin(back){
+  const has=!!db.settings.managerPinHash;
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">👤 Code du gérant</div>
+    <div class="s" style="margin-bottom:12px;line-height:1.45">Avec ce code, le gérant peut <b>vendre</b> et <b>consulter</b> les ventes et les bénéfices, mais ne peut <b>rien modifier</b> (produits, ventes, dépenses, paramètres). 4 à 6 chiffres, différent du tien.</div>
+    <input id="mpin1" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="${has?'Nouveau code du gérant':'Code du gérant'}" style="${OV_INPUT}">
+    <input id="mpin2" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="Confirmer le code" style="${OV_INPUT};margin-top:8px">
+    <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
+    ${ovButtons('Enregistrer')}
+    ${has?'<button type="button" id="mpin-del" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:14px">Supprimer le code du gérant</button>':''}`,back);
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{
+    const a=ov.querySelector('#mpin1').value, b=ov.querySelector('#mpin2').value;
+    if(!/^\d{4,6}$/.test(a)) return ovError(ov,'Le code doit contenir 4 à 6 chiffres');
+    if(a!==b) return ovError(ov,'Les deux codes sont différents');
+    if(pinHash(a)===db.settings.pinHash) return ovError(ov,'Le code du gérant doit être différent du tien');
+    db.settings.managerPinHash=pinHash(a); saveDB(); ov.remove(); toast('✅ Code du gérant enregistré'); if(back) back();
+  };
+  const d=ov.querySelector('#mpin-del'); if(d) d.onclick=()=>{ delete db.settings.managerPinHash; saveDB(); ov.remove(); toast('Code du gérant supprimé'); if(back) back(); };
+}
 function openPinMenu(){
   if(!pinSet()) return;
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:12px">🔒 Code PIN</div>
     <button type="button" id="pin-change" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px">Changer le code</button>
     <button type="button" id="pin-name-btn" style="width:100%;padding:13px;border-radius:12px;border:0;background:#0f766e;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Modifier mon nom</button>
+    <button type="button" id="pin-mgr" style="width:100%;padding:13px;border-radius:12px;border:0;background:#b45309;color:#fff;font-weight:800;font-size:15px;margin-top:8px">👤 Code du gérant${db.settings.managerPinHash?' (activé)':''}</button>
     <button type="button" id="pin-rec" style="width:100%;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Nouveau code de récupération</button>
     <button type="button" id="pin-remove" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Supprimer le code</button>
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:8px">Fermer</button>`);
   ov.querySelector('#pin-change').onclick=()=>{ov.remove();createPin(openPinMenu);};
   ov.querySelector('#pin-name-btn').onclick=()=>{ov.remove();editOwnerName(openPinMenu);};
+  ov.querySelector('#pin-mgr').onclick=()=>{ov.remove();openManagerPin(openPinMenu);};
   ov.querySelector('#pin-rec').onclick=()=>{ov.remove(); const rec=newRecoveryCode(); saveDB(); showRecoveryCode(rec,openPinMenu);};
   ov.querySelector('#pin-remove').onclick=()=>{
     ov.remove();
@@ -2427,8 +2542,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '2.9';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261210d'; /* identifiant technique de la version */
+const APP_VERSION = '3.3';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261211c'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2529,6 +2644,7 @@ function renderHistory(){
   return `
     <div class="hdr"><h1>Ventes</h1></div>
     ${backupBannerHTML()}
+    ${pendingOrdersHTML()}
     ${pendingCreditsHTML()}
     <section id="sales-history-group" style="margin:14px 0;padding:0 12px 12px;border:0;border-radius:14px;background:transparent">
       <div class="new-sale-products">
@@ -2601,6 +2717,7 @@ function creditPaymentsIn(r){
     if(s.payment !== 'Crédit') return;
     if((s.payments||[]).length){ s.payments.forEach(p => { if(inRange(p.date, r)) sum += Number(p.amount)||0; }); }
     else if(s.creditPaid === true && inRange(s.creditPaidAt || s.date, r)) sum += Number(s.total)||0;
+    if((s.payments||[]).length && s.creditPaid === true){ const rest=(Number(s.total)||0)-creditPaidAmount(s); if(rest>0 && inRange(s.creditPaidAt||s.date, r)) sum += rest; }
   });
   return sum;
 }
@@ -3561,16 +3678,16 @@ function mixItems(){
 function mixTotal(){ return mixItems().reduce((s,i) => s + (Number(i.p.price)||0) * i.qty, 0); }
 function mixCount(){ return mixItems().reduce((s,i) => s + i.qty, 0); }
 function mixPaysHTML(){
-  return ['Espèces','Wave','Crédit'].map(m => {
-    const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':'#15803d';
-    const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m;
+  return ['Espèces','Wave','Crédit','Attente'].map(m => {
+    const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':m==='Attente'?'#7c3aed':'#15803d';
+    const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m==='Attente'?'⏳ En attente':m;
     return `<button class="pay ${mixPay === m ? 'on' : ''}" data-act="mixpay" data-id="${m}" style="border-color:${mixPay===m?color:'#e5e5ea'};background:${mixPay===m?color:'#fff'};color:${mixPay===m?'#fff':color}">${label}</button>`;
   }).join('');
 }
 function mixRenderPay(){
   const pays=document.getElementById('mx-pays'); if(pays) pays.innerHTML=mixPaysHTML();
   const cr=document.getElementById('mx-credit');
-  if(cr) cr.innerHTML = mixPay === 'Crédit'
+  if(cr) cr.innerHTML = (mixPay === 'Crédit')
     ? `<div style="margin:10px 0"><input id="mix-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(mixCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;box-sizing:border-box"></div>` : '';
   mixRefresh();
 }
@@ -3635,6 +3752,17 @@ function validateMixedCase(){
   const campaign = activeCampaign();
   if(!campaign){ toast('Aucune campagne active. L’administrateur doit démarrer une nouvelle vente.'); return; }
   if(items.some(({p, qty}) => qty > (Number(p.stock)||0))){ toast('Stock insuffisant'); return; }
+  if(mixPay === 'Attente'){
+    const tot = mixTotal();
+    createPendingOrder(items.map(({p, qty}) => ({productId:p.id, name:p.name, price:p.price, unitCost:(Number(p.cost)||0)/(Number(p.perCrate)||12), qty})), '', tot, campaign, true);
+    items.forEach(({p, qty}) => { p.stock = Math.max(0, p.stock - qty); });
+    updateCampaignCompletion();
+    mixQty = {}; mixCreditName = ''; mixPay = 'Espèces';
+    if(creditOrderFor){ creditOrderFor=''; showOrderForBar(); }
+    saveDB(); closeModal(); render();
+    toast('⏳ Commande en attente de paiement — ' + money(tot));
+    return;
+  }
   const sale = {
     id: uid(),
     date: new Date().toISOString(),
@@ -4374,6 +4502,7 @@ document.addEventListener('click', e => {
   if(el){
     const act = el.dataset.act;
     const id = el.dataset.id;
+    if(isManager() && MANAGER_BLOCKED.includes(act)){ toast('🔒 Réservé à l’administrateur'); return; }
     switch(act){
       case 'close': {
         const isProd=document.querySelector('#modal .modalbody h2')?.textContent==='Modifier le produit';
@@ -4407,6 +4536,8 @@ document.addEventListener('click', e => {
       case 'mixclear':     mixQty = {}; mixRefresh(); break;
       case 'opencart':     cartCreditName = creditOrderFor || ''; if(creditOrderFor) payMethod = 'Crédit'; openCart(); break;
       case 'addorder':     startOrderForDebtor(id); break;
+      case 'pendingpay':   openPendingPay(id); break;
+      case 'pendingcancel': cancelPendingOrder(id); break;
       case 'debtorsms':    sendDebtorSMS(id); break;
       case 'debtorcall':   callDebtor(id); break;
       case 'debtorphone':  openDebtorPhone(id); break;
