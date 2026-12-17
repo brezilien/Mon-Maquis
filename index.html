@@ -2584,8 +2584,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.7';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261217c'; /* identifiant technique de la version */
+const APP_VERSION = '3.8';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261217d'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -4034,8 +4034,10 @@ function openProductForm(id){
   const per = parseInt(p.perCrate) || 12;
   const st = parseInt(p.stock) || 0;
   // Casiers = casiers ravitaillés pour la campagne (bouteilles de départ ÷ bouteilles par casier) ; bouteilles = bouteilles restantes
-  const origB = id ? Math.max(originalProductBottleCount(p), st) : 0;
-  const crates = id ? Math.ceil(origB / per) : Math.floor(st / per);
+  // Produit épuisé (vendu ou perdu en totalité) : le formulaire repart à zéro pour saisir le nouveau ravitaillement
+  const exhausted = !!id && st === 0 && originalProductBottleCount(p) > 0;
+  const origB = id ? (exhausted ? 0 : Math.max(originalProductBottleCount(p), st)) : 0;
+  const crates = id ? (exhausted ? 0 : Math.ceil(origB / per)) : Math.floor(st / per);
   modal(`
     <div class="sheet-h"><h2>${id ? 'Modifier le produit' : 'Nouveau produit'}</h2><button data-act="close">✕</button></div>
     <label>Nom du produit
@@ -4062,12 +4064,13 @@ function openProductForm(id){
         <input id="f-bottles" type="number" inputmode="numeric" value="${st || ''}" placeholder="0" oninput="syncFromBottles()">
       </label>
     </div>
+    ${exhausted ? '<div style="margin:-2px 0 8px;font-size:12px;font-weight:800;color:#15803d">Produit épuisé : saisis les casiers du nouveau ravitaillement (1 casier = '+per+' bouteilles).</div>' : ''}
     <div class="two cost-fields">
       <label><span>Prix d'achat du casier</span>
         <input id="f-cost" type="text" data-money="1" inputmode="numeric" value="${p.cost ? fmtDots(p.cost) : ''}" placeholder="0" oninput="updateUnitCost()">
       </label>
       <label><span>Prix total de vente</span>
-        <input id="f-total-sale" type="text" data-money="1" inputmode="numeric" value="${fmtDots(Math.round((Number(p.price)||0) * originalProductBottleCount(p)) || 0)}" placeholder="0" readonly>
+        <input id="f-total-sale" type="text" data-money="1" inputmode="numeric" value="${fmtDots(Math.round((Number(p.price)||0) * (exhausted ? 0 : originalProductBottleCount(p))) || 0)}" placeholder="0" readonly>
         <input id="f-original-bottles" type="hidden" value="${id ? origB : 0}">
         <input id="f-initial-stock" type="hidden" value="${id ? (Number(p.stock)||0) : 0}">
         <input id="f-initial-crates" type="hidden" value="${id ? crates : 0}">
@@ -4144,7 +4147,10 @@ function saveProduct(id){
     const p = db.products.find(x => x.id === id);
     if(p){
       const initial = parseInt(document.getElementById('f-initial-stock')?.value || '') ;
-      const totalBottles = Math.max(f.total, originalProductBottleCount(p) + (Number.isFinite(initial) ? f.total - initial : 0));
+      const origHidden = parseInt(document.getElementById('f-original-bottles')?.value || '');
+      const wasExhausted = (Number(p.stock)||0) === 0 && originalProductBottleCount(p) > 0 && origHidden === 0;
+      const baseOrig = Number.isFinite(origHidden) ? origHidden : originalProductBottleCount(p);
+      const totalBottles = (wasExhausted && f.total === 0) ? originalProductBottleCount(p) : Math.max(f.total, baseOrig + (Number.isFinite(initial) ? f.total - initial : 0));
       data.totalBottles = totalBottles;
       data.totalSale = data.price * totalBottles;
       Object.assign(p, data);
@@ -4180,7 +4186,8 @@ function adjustProductCrates(id, direction){
   }
 
   // Appliquer toutes les valeurs après validation, sans modification partielle en cas d'erreur.
-  const previousTotal = Math.max(before, originalProductBottleCount(p));
+  const exhaustedNow = before === 0 && originalProductBottleCount(p) > 0 && direction === 'add';
+  const previousTotal = exhaustedNow ? 0 : Math.max(before, originalProductBottleCount(p));
   const nextStock = before + delta;
   const nextTotal = Math.max(nextStock, previousTotal + delta);
   const nextTotalCost = Math.max(0, Number(p.totalCost) || (cost * previousTotal / per)) + (direction === 'add' ? cost : -cost);
