@@ -2259,7 +2259,7 @@ function hashStr(str){
 const pinHash=p=>hashStr('mm|'+p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole='owner';
-const MANAGER_BLOCKED=['lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
+const MANAGER_BLOCKED=['lossadd','lossrowadd','lossrowdel','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
 (function(){
   const st=document.createElement('style');
   st.textContent='body.role-manager button[data-act="'+MANAGER_BLOCKED.join('"],body.role-manager button[data-act="')+'"]{display:none!important}'
@@ -2902,15 +2902,42 @@ function benDashboardHTML(){
 const LOSS_REASONS=['Gelé','Cassé','Périmé','Vol','Autre'];
 function lossesList(){ db.losses=Array.isArray(db.losses)?db.losses:[]; return db.losses; }
 function lossUnitCost(p){ return (Number(p.cost)||0)/(Number(p.perCrate)||12); }
+function lossProducts(l){
+  if(Array.isArray(l.products)&&l.products.length) return l.products;
+  return [{productId:l.productId,name:l.name,qty:Number(l.qty)||0,unitCost:Number(l.unitCost)||0,unitPrice:Number(l.unitPrice)||Number(l.unitCost)||0}];
+}
+function lossAmount(l){
+  return lossProducts(l).reduce((n,x)=>n+(Number(x.qty)||0)*(Number(x.unitPrice)||Number(x.unitCost)||0),0);
+}
 function lossesBoxHTML(r){
   const list=lossesList().filter(l=>inRange(l.date,r)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
-  const tot=list.reduce((n,l)=>n+(Number(l.qty)||0)*(Number(l.unitCost)||0),0), bt=list.reduce((n,l)=>n+(Number(l.qty)||0),0);
-  const rows=list.map(l=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div style="min-width:0"><div style="font-weight:800;color:#142b45;overflow-wrap:anywhere">${esc(l.qty)} × ${esc(l.name)} <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fee2e2;color:#b91c1c">${esc(l.reason||'Autre')}</span></div><div style="font-size:12px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(l.date))}${l.note?' · '+esc(l.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#dc2626">${money((Number(l.qty)||0)*(Number(l.unitCost)||0))}</b><button type="button" data-act="lossdel" data-id="${esc(l.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
+  const tot=list.reduce((n,l)=>n+lossAmount(l),0), bt=list.reduce((n,l)=>n+lossProducts(l).reduce((q,x)=>q+(Number(x.qty)||0),0),0);
+  const rows=list.map(l=>{
+    const detail=lossProducts(l).map(x=>`${esc(x.qty)} × ${esc(x.name)}`).join(' + ');
+    return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div style="min-width:0"><div style="font-weight:800;color:#142b45;overflow-wrap:anywhere">${detail} <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fee2e2;color:#b91c1c">${esc(l.reason||'Autre')}</span></div><div style="font-size:12px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(l.date))}${l.note?' · '+esc(l.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#dc2626">${money(lossAmount(l))}</b><button type="button" data-act="lossdel" data-id="${esc(l.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`;
+  }).join('');
   return `<div style="background:#fff;border:1.5px solid #fecaca;border-radius:14px;padding:12px">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px">📉 Pertes</div><div style="font-weight:900;color:#dc2626;font-size:14px">${list.length?bt+' bouteille'+(bt>1?'s':'')+' · '+money(tot):'Aucune'}</div></div>
     ${rows}
-    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Une perte sort du stock. Elle est déjà prise en compte dans le bénéfice (stock acheté mais non vendu), donc elle n'est pas déduite une deuxième fois.</div>
+    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">La valeur affichée est calculée au prix de vente unitaire de chaque boisson. Les bouteilles perdues sont retirées du stock.</div>
     <button type="button" class="btn" data-act="lossadd" style="margin-top:10px;width:100%;padding:12px;font-weight:800">＋ Déclarer une perte</button>
+  </div>`;
+}
+function lossProductOptions(selected=''){
+  return (db.products||[]).filter(p=>(Number(p.stock)||0)>0).map(p=>`<option value="${esc(p.id)}" ${String(p.id)===String(selected)?'selected':''}>${esc(p.name)} · ${Number(p.stock)||0} en stock · ${money(Number(p.price)||0)}/btl</option>`).join('');
+}
+function lossRowHTML(index){
+  return `<div class="loss-row" data-loss-row="${index}" style="padding:11px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc;margin:9px 0">
+    <div style="display:flex;align-items:center;gap:8px">
+      <label style="flex:1;margin:0">Boisson
+        <select data-loss-product style="width:100%;margin-top:6px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#142b45;font-size:15px">${lossProductOptions()}</select>
+      </label>
+      <button type="button" data-act="lossrowdel" style="align-self:flex-end;border:1px solid #fecaca;background:#fff1f2;color:#b91c1c;border-radius:9px;padding:9px 11px;font-weight:900">✕</button>
+    </div>
+    <div style="display:flex;gap:9px;margin-top:8px">
+      <label style="flex:1;margin:0">Casiers<input data-loss-crates type="number" min="0" step="1" inputmode="numeric" placeholder="0" style="width:100%;margin-top:5px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#142b45"></label>
+      <label style="flex:1;margin:0">Bouteilles<input data-loss-btl type="number" min="0" step="1" inputmode="numeric" placeholder="0" style="width:100%;margin-top:5px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#142b45"></label>
+    </div>
   </div>`;
 }
 function openLossForm(){
@@ -2919,53 +2946,79 @@ function openLossForm(){
   const today=localDay(new Date().toISOString());
   modal(`
     <div class="sheet-h"><h2>Déclarer une perte</h2><button data-act="close">✕</button></div>
-    <label>Produit
-      <select id="loss-prod" style="width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (stock ${Number(p.stock)||0})</option>`).join('')}</select>
-    </label>
-    <div style="display:flex;gap:10px">
-      <label style="flex:1">Casiers<input id="loss-crates" type="text" inputmode="numeric" placeholder="0" value=""></label>
-      <label style="flex:1">+ Bouteilles<input id="loss-btl" type="text" inputmode="numeric" placeholder="0" value=""></label>
-    </div>
-    <div id="loss-sum" style="margin:4px 0 6px;font-size:13px;font-weight:800;color:#b91c1c"></div>
+    <div style="font-size:12px;color:#64748b;font-weight:700;margin:-4px 0 10px">Ajoute une ou plusieurs boissons. Le montant est calculé au prix de vente de chaque bouteille.</div>
+    <div id="loss-rows">${lossRowHTML(0)}</div>
+    <button type="button" class="btn" data-act="lossrowadd" style="width:100%;padding:10px;margin:4px 0 8px;border:1px dashed #94a3b8;background:#f1f5f9;color:#17324f;font-weight:800">＋ Ajouter une autre boisson</button>
+    <div id="loss-sum" style="margin:6px 0 10px;padding:10px;border-radius:10px;background:#fff1f2;font-size:13px;font-weight:800;color:#b91c1c">Indique les quantités perdues</div>
     <label>Raison
       <select id="loss-reason" style="width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45">${LOSS_REASONS.map(x=>`<option>${x}</option>`).join('')}</select>
     </label>
     <label>Date<input id="loss-date" type="date" value="${today}" max="${today}"></label>
-    <label>Note (facultatif)<input id="loss-note" type="text" maxlength="80" placeholder="Ex. Congélateur trop froid"></label>
+    <label>Note (facultatif)<input id="loss-note" type="text" maxlength="80" placeholder="Ex. Bouteilles cassées"></label>
     <button class="btn primary full" data-act="losssave" style="margin-top:14px;padding:15px;font-size:16px">Enregistrer la perte</button>
   `);
   updateLossSum();
 }
 function lossQtyFromForm(){
-  const p=(db.products||[]).find(x=>String(x.id)===String(document.getElementById('loss-prod')?.value)); if(!p) return {p:null,qty:0};
-  const c=Math.max(0,parseInt(document.getElementById('loss-crates')?.value||'0',10)||0), b=Math.max(0,parseInt(document.getElementById('loss-btl')?.value||'0',10)||0);
-  return {p,qty:c*(Number(p.perCrate)||12)+b};
+  const rows=[...(document.querySelectorAll('#loss-rows .loss-row')||[])];
+  const products=[];
+  rows.forEach(row=>{
+    const p=(db.products||[]).find(x=>String(x.id)===String(row.querySelector('[data-loss-product]')?.value));
+    if(!p) return;
+    const c=Math.max(0,parseInt(row.querySelector('[data-loss-crates]')?.value||'0',10)||0);
+    const b=Math.max(0,parseInt(row.querySelector('[data-loss-btl]')?.value||'0',10)||0);
+    const qty=c*(Number(p.perCrate)||12)+b;
+    if(qty>0) products.push({p,qty,unitCost:lossUnitCost(p),unitPrice:Number(p.price)||0});
+  });
+  const merged=[];
+  products.forEach(x=>{
+    const found=merged.find(y=>String(y.p.id)===String(x.p.id));
+    if(found) found.qty+=x.qty; else merged.push({...x});
+  });
+  return {products:merged,qty:merged.reduce((n,x)=>n+x.qty,0)};
 }
 function updateLossSum(){
   const el=document.getElementById('loss-sum'); if(!el) return;
-  const {p,qty}=lossQtyFromForm(); if(!p){el.textContent='';return;}
-  el.textContent=qty>0?('= '+qty+' bouteille'+(qty>1?'s':'')+' · coût '+money(Math.round(qty*lossUnitCost(p)))+(qty>(Number(p.stock)||0)?' · supérieur au stock !':'')):'Indique les casiers et/ou les bouteilles perdus';
+  const {products,qty}=lossQtyFromForm();
+  if(!qty){el.textContent='Indique les quantités perdues';return;}
+  const over=products.filter(x=>x.qty>(Number(x.p.stock)||0));
+  const amount=products.reduce((n,x)=>n+x.qty*x.unitPrice,0);
+  el.textContent=products.map(x=>`${x.qty} × ${x.p.name} (${money(x.unitPrice)}/btl)`).join(' + ')+' = '+qty+' bouteille'+(qty>1?'s':'')+' · valeur '+money(amount)+(over.length?' · stock dépassé : '+over.map(x=>x.p.name).join(', '):'');
+}
+function addLossRow(){
+  const host=document.getElementById('loss-rows'); if(!host) return;
+  const index=host.querySelectorAll('.loss-row').length;
+  host.insertAdjacentHTML('beforeend',lossRowHTML(index)); updateLossSum();
+}
+function removeLossRow(el){
+  const row=el?.closest('.loss-row'); if(!row) return;
+  const host=document.getElementById('loss-rows');
+  if(host.querySelectorAll('.loss-row').length<=1){ row.querySelector('[data-loss-crates]').value=''; row.querySelector('[data-loss-btl]').value=''; }
+  else row.remove();
+  updateLossSum();
 }
 function saveLoss(){
-  const {p,qty}=lossQtyFromForm();
-  if(!p||qty<1){ toast('Indique le nombre de bouteilles perdues'); return; }
-  if(qty>(Number(p.stock)||0)){ toast('Plus que le stock disponible ('+(Number(p.stock)||0)+')'); return; }
+  const {products,qty}=lossQtyFromForm();
+  if(!products.length||qty<1){ toast('Indique au moins une boisson et une quantité perdue'); return; }
+  const over=products.find(x=>x.qty>(Number(x.p.stock)||0));
+  if(over){ toast('Stock insuffisant pour '+over.p.name+' (stock : '+(Number(over.p.stock)||0)+')'); return; }
   const day=document.getElementById('loss-date').value||localDay(new Date().toISOString());
   const [y,m,d]=day.split('-').map(Number), now=new Date();
   const date=(localDay(now.toISOString())===day)?now:new Date(y,m-1,d,12,0,0);
-  const unitCost=lossUnitCost(p), unitPrice=Number(p.price)||0;
-  const items=allocateSaleItems([{productId:p.id,name:p.name,price:unitPrice,unitCost,qty}]);
-  lossesList().unshift({id:uid(),date:date.toISOString(),productId:p.id,name:p.name,qty,unitCost,unitPrice,reason:document.getElementById('loss-reason').value||'Autre',note:document.getElementById('loss-note').value.trim(),items});
-  p.stock=Math.max(0,(Number(p.stock)||0)-qty);
+  const savedProducts=products.map(x=>({productId:x.p.id,name:x.p.name,qty:x.qty,unitCost:x.unitCost,unitPrice:x.unitPrice}));
+  const allocated=allocateSaleItems(products.map(x=>({productId:x.p.id,name:x.p.name,price:x.unitPrice,unitCost:x.unitCost,qty:x.qty})));
+  const first=savedProducts[0];
+  lossesList().unshift({id:uid(),date:date.toISOString(),productId:first.productId,name:first.name,qty:first.qty,unitCost:first.unitCost,unitPrice:first.unitPrice,products:savedProducts,reason:document.getElementById('loss-reason').value||'Autre',note:document.getElementById('loss-note').value.trim(),items:allocated});
+  products.forEach(x=>{x.p.stock=Math.max(0,(Number(x.p.stock)||0)-x.qty);});
   updateCampaignCompletion(); saveDB(); closeModal(); render();
-  toast('📉 Perte enregistrée — '+qty+' × '+p.name+' retirées du stock');
+  toast('📉 Perte enregistrée — '+qty+' bouteille'+(qty>1?'s':'')+' retirée'+(qty>1?'s':'')+' du stock');
 }
 function deleteLoss(id){
   const l=lossesList().find(x=>String(x.id)===String(id)); if(!l) return;
   const closed=(l.items||[]).some(i=>{const c=(db.campaigns||[]).find(x=>String(x.id)===String(i.campaignId)); return c&&c.status==='closed';});
   if(closed){ toast('Campagne terminée : cette perte ne peut plus être supprimée'); return; }
   askConfirm('Supprimer cette perte ? Les bouteilles reviennent dans le stock.',()=>{
-    const p=(db.products||[]).find(x=>String(x.id)===String(l.productId)); if(p) p.stock=(Number(p.stock)||0)+(Number(l.qty)||0);
+    lossProducts(l).forEach(x=>{const p=(db.products||[]).find(z=>String(z.id)===String(x.productId)); if(p) p.stock=(Number(p.stock)||0)+(Number(x.qty)||0);});
     db.losses=db.losses.filter(x=>x.id!==l.id); saveDB(); render(); toast('Perte supprimée — stock remis');
   },'Supprimer la perte');
 }
@@ -4591,6 +4644,10 @@ document.addEventListener('change', async e=>{
   }catch(err){console.error(err);pendingProductImage=null;toast('Impossible de lire cette photo. Essayez une image JPG ou PNG.');}
 });
 
+document.addEventListener('change', e => {
+  if(e.target?.matches?.('[data-loss-product]')) updateLossSum();
+});
+
 document.addEventListener('click', e => {
   const summary=e.target.closest('#view details > summary');
   if(!summary) return;
@@ -4609,7 +4666,7 @@ document.addEventListener('input', e => {
   if(e.target?.id === 'quick-credit-name') quickCreditName = e.target.value;
   if(e.target?.id === 'cart-credit-name') cartCreditName = e.target.value;
   if(e.target?.id === 'mix-credit-name') mixCreditName = e.target.value;
-  if(e.target?.id==='loss-crates'||e.target?.id==='loss-btl'||e.target?.id==='loss-prod') updateLossSum();
+  if(e.target?.closest?.('#loss-rows') && (e.target.matches('[data-loss-crates],[data-loss-btl]'))) updateLossSum();
   if(e.target?.id === 'pend-table') pendTable = e.target.value.trim().slice(0,12);
   if(e.target?.classList?.contains('bilan-count')) updateBilanCheck(e.target);
 });
