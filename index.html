@@ -815,6 +815,65 @@ input,select,textarea{font-size:16px!important}
 #lockscreen #lock-ok,#closedscreen #closed-open,#idlescreen #idle-ok{animation:bigBtnIn .4s ease-out backwards .35s,bigBtnPulse 2.4s ease-out 1s infinite}
 #lockscreen #lock-ok.pressed,#closedscreen #closed-open.pressed,#idlescreen #idle-ok.pressed{animation:none}
 @media(prefers-reduced-motion:reduce){#lockscreen #lock-ok,#closedscreen #closed-open,#idlescreen #idle-ok{animation:none}}
+
+/* ---------- Onglet Ventes (design v3.16) ---------- */
+#vx{margin:12px 0 8px}
+#vx .vx-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#vx .vx-tile{background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:10px 8px;text-align:center;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+#vx .vx-tl{font-size:10px;font-weight:800;letter-spacing:.3px;color:#64748b;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vx .vx-tv{font-size:clamp(12px,3.4vw,15px);font-weight:900;margin:5px 0 2px;white-space:nowrap}
+#vx .vx-ts{font-size:11px;color:#64748b;font-weight:700}
+#vx .vx-h{margin:18px 2px 8px;font-size:12px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#f97316}
+#vx .vx-empty{padding:16px;text-align:center;color:#64748b;font-size:13px;font-weight:700;background:#fff;border:1.5px dashed #d7e0eb;border-radius:14px}
+#vx .vx-prods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#vx .vx-prod{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+#vx .vx-pimg{position:relative;flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;font-size:24px}
+#vx .vx-pimg img{width:42px;height:42px;object-fit:contain;border-radius:9px}
+#vx .vx-dot{position:absolute;top:-6px;left:-8px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:999px;border:2px solid #fff;background:#16a34a;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
+#vx .vx-dot.low{background:#f59e0b}#vx .vx-dot.critical{background:#ef4444}
+#vx .vx-pt{min-width:0;flex:1}
+#vx .vx-pn{font-size:13px;font-weight:900;color:#102b55;line-height:1.2;overflow-wrap:anywhere}
+#vx .vx-pp{font-size:12px;font-weight:800;color:#15803d;margin-top:3px;white-space:nowrap}
+#vx .vx-camp{margin-top:10px;background:#fff;border:1.5px solid #e5eaf2;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.06)}
+#vx .vx-camp[open]{border-color:#bfdbfe}
+#vx .vx-camp>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;cursor:pointer}
+#vx .vx-camp>summary::-webkit-details-marker{display:none}
+#vx .vx-camp-l{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+#vx .vx-camp-l>b{font-size:16px;color:#102b55}
+#vx .vx-badge{font-size:10px;font-weight:900;letter-spacing:.3px;padding:3px 8px;border-radius:999px;white-space:nowrap}
+#vx .vx-sub{font-size:12px;color:#64748b;font-weight:700}
+#vx .vx-red{color:#dc2626;font-weight:800}
+#vx .vx-camp-r{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+#vx .vx-camp-r>b{font-size:16px;font-weight:900;color:#15803d;white-space:nowrap}
+#vx .vx-chev{color:#94a3b8;font-size:16px;transition:transform .2s}
+#vx .vx-camp[open] .vx-chev{transform:rotate(180deg)}
+#vx .vx-camp-body{padding:2px 10px 12px;border-top:1px solid #eef2f7;background:#f8fafc}
+#vx .vx-day{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;font-size:12px;font-weight:900;color:#334155;border-bottom:1.5px solid #e2e8f0}
+#vx .vx-day-r{flex:0 0 auto;color:#64748b;font-weight:800}
+#vx .vx-sale{margin-top:8px;padding:10px 11px;background:#fff;border:1.5px solid #e5eaf2;border-radius:13px;cursor:pointer}
+#vx .vx-sale.pending{border-color:#f5b25c;background:#fffaf0}
+#vx .vx-sale-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vx .vx-time{font-size:13px;font-weight:900;color:#102b55}
+#vx .vx-chip{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;max-width:100%;overflow-wrap:anywhere}
+#vx .vx-total{margin-left:auto;font-size:15px;font-weight:900;color:#102b55;white-space:nowrap}
+#vx .vx-split{margin-top:6px;font-size:11px;font-weight:800;color:#7c3aed;background:#f5f3ff;border-radius:8px;padding:4px 8px}
+#vx .vx-items{margin-top:7px;border-top:1px dashed #e2e8f0}
+#vx .vx-item{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px dashed #eef2f7;font-size:13px;color:#142b45}
+#vx .vx-item:last-child{border-bottom:0}
+#vx .vx-q{font-weight:900;color:#64748b;min-width:26px}
+#vx .vx-n{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+#vx .vx-p{font-weight:800;white-space:nowrap}
+#vx .vx-del{flex:0 0 26px;width:26px;height:26px;margin:0;padding:0;border:1px solid #fecaca;border-radius:7px;background:#fff1f0;font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+#vx .vx-item[data-product-palette]{background:transparent!important;border:0!important;border-bottom:1px dashed #eef2f7!important;border-radius:0!important;margin:0!important}
+#vx .vx-item:last-child{border-bottom:0!important}
+#vx .vx-credit{margin-top:8px;padding:8px 10px;border-radius:11px;background:#fff3dc;border:1px solid #f5d08a}
+#vx .vx-credit.paid{background:#ecfdf3;border-color:#a7e3bd;color:#15803d;font-size:12px;font-weight:900}
+#vx .vx-crow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#92400e}
+#vx .vx-crow b{font-size:14px;white-space:nowrap}
+#vx .vx-cpay{margin-top:5px;font-size:11px;color:#78716c;line-height:1.45}
+#vx .vx-cbtns{display:flex;gap:7px;margin-top:8px}
+#vx .vx-cbtn{flex:1;padding:7px 8px;font-size:12px;font-weight:800;border-radius:9px}
+#vx .vx-sale.sale-entry{animation:slideSale .48s cubic-bezier(.2,.8,.25,1) both}
 </style>
 </head>
 <body>
@@ -1872,10 +1931,10 @@ function groupByDay(sales, renderFn, opts){
     let list=g.list;
     if(opts.pendingFirst) list=list.filter(s=>creditRemaining(s)>0).concat(list.filter(s=>!(creditRemaining(s)>0)));
     const total=list.reduce((n,s)=>n+(Number(s.total)||0),0);
-    return `<section class="sales-day-group" data-day="${esc(g.key)}" style="margin:14px 0 4px">
-      <div class="sales-day-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:#102b55;color:#fff;font-size:13px;font-weight:800;position:sticky;top:0;z-index:2">
-        <span style="min-width:0;overflow-wrap:anywhere">📅 ${esc(dayLabelFR(g.iso))}</span>
-        <span style="flex:0 0 auto;font-size:12px;opacity:.95">${list.length} vente${list.length>1?'s':''} · ${money(total)}</span>
+    return `<section class="sales-day-group" data-day="${esc(g.key)}" style="margin:12px 0 2px">
+      <div class="sales-day-title vx-day">
+        <span class="vx-day-l">📅 ${esc(dayLabelFR(g.iso))}</span>
+        <span class="vx-day-r">${list.length} vente${list.length>1?'s':''} · ${money(total)}</span>
       </div>
       ${list.map(renderFn).join('')}
     </section>`;
@@ -2617,8 +2676,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.15';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261222b'; /* identifiant technique de la version */
+const APP_VERSION = '3.18';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261222e'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2640,7 +2699,10 @@ const APP_BUILD = '20261222b'; /* identifiant technique de la version */
     if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistration().then(r=>r?r.unregister():0).catch(()=>{}).then(()=>('caches' in window?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0)).catch(()=>{}).then(go); } else go();
   }
   /* manual=true : bouton « Rechercher une mise à jour » */
+  let lastCheckAt=0;
   async function checkUpdate(manual){
+    if(manual!==true){ if(Date.now()-lastCheckAt<10*60*1000) return; }
+    lastCheckAt=Date.now();
     const st=html=>{ const e=document.getElementById('upd-status'); if(e&&manual===true) e.innerHTML=html; return !!e; };
     if(checking) return; if(!navigator.onLine){ if(manual===true && !st('<span style="color:#dc2626">Pas de connexion internet</span>')) toast('Pas de connexion internet'); return; }
     checking=true; st('<span style="color:#475569">⏳ Recherche en cours…</span>');
@@ -2665,7 +2727,7 @@ const APP_BUILD = '20261222b'; /* identifiant technique de la version */
   }
   window.mmCheckUpdate=checkUpdate;
   window.mmReloadNow=reloadNow;
-  window.addEventListener('load',()=>setTimeout(checkUpdate,2000));
+  window.addEventListener('load',()=>setTimeout(checkUpdate,8000));
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
   window.addEventListener('pageshow',()=>checkUpdate());
   window.addEventListener('focus',()=>checkUpdate());
@@ -2682,62 +2744,86 @@ window.addEventListener('pagehide',()=>{ if(pinSet() && !coverShown()) showLockS
 window.addEventListener('pageshow',e=>{ if(e.persisted && pinSet() && !coverShown()) showLockScreen(); });
 
 /* ---------- ONGLET VENTES ---------- */
+function vxCreditHTML(s){
+  const paid=s.creditPaid===true, rem=creditRemaining(s), got=creditPaidAmount(s);
+  const btn=(act,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(s.id)}" class="vx-cbtn" style="background:${bg};color:${fg};border:1.5px solid ${br||bg}">${label}</button>`;
+  const hist=(s.payments||[]).length?`<div class="vx-cpay">${s.payments.map(p=>'Versement du '+new Date(p.date).toLocaleDateString('fr-FR')+' : <b>'+money(p.amount)+'</b>').join('<br>')}</div>`:'';
+  if(paid) return `<div class="vx-credit paid"><span>✓ Crédit réglé</span></div>${hist}`;
+  return `<div class="vx-credit"><div class="vx-crow"><span>${got>0?'Acompte '+money(got)+' · ':''}Reste dû</span><b>${money(rem)}</b></div>${hist}<div class="vx-cbtns">${btn('markcreditpaid','✓ Tout régler','#15803d','#fff')}${btn('partialpay','＋ Acompte','#fff','#15803d','#15803d')}</div></div>`;
+}
 function renderHistory(){
   const active = displayCampaign();
   const campaigns = (db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const numbered = campaigns.filter(c=>c.status!=='queued');
   const saleNum = c => Math.max(1, numbered.findIndex(x=>String(x.id)===String(c.id))+1);
   const saleLabel = c => saleNum(c)===1 ? 'Vente initiale' : 'Vente N'+saleNum(c);
-  const oldCampaigns = numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse();
-  const oldHTML = oldCampaigns.length ? `<div class="old-sales-group"><div class="old-sales-group-title">📁 Anciennes ventes</div>${oldCampaigns.map((c,index)=>{
-    const sales = campaignSales(c).slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
-    const rows = sales.length ? groupByDay(sales,s=>{
-      const dt=new Date(s.date||s.createdAt||Date.now());
-      const dateLabel=Number.isNaN(dt.getTime())?'Date inconnue':dt.toLocaleDateString('fr-FR')+' · '+dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-      const itemLines=(s.items||[]).map((i,itemIndex)=>`<div style="margin-top:7px;min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--line,#333);border-radius:12px;padding:10px 12px;background:#f5f8fc;color:#142b45;overflow:visible" data-product-palette="${esc(i.productId)}"><div class="row" style="gap:8px;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-width:0"><div class="s" style="font-size:13px;min-width:0;flex:1 1 0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;color:#142b45"><b>${Math.max(0,Number(i.qty)||0)}x ${esc(i.name)}</b></div><div style="font-size:13px;font-weight:800;white-space:normal;flex:0 0 auto;color:#142b45">${money((Number(i.price)||0)*(Number(i.qty)||0))}</div><button type="button" data-act="deleteSaleItem" data-id="${s.id}" data-index="${itemIndex}" aria-label="Supprimer ${esc(i.name)} de cette vente" title="Supprimer ce produit de la vente" style="width:22px;height:22px;min-width:22px;flex:0 0 22px;margin:0;padding:0;border:1px solid #dc6b64;border-radius:6px;background:#ffe3e1;color:#a51d16;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">🗑️</button></div><div class="s" style="font-size:11px;margin-top:4px;color:#29445f;white-space:normal;overflow-wrap:anywhere">${money(i.price)} / bouteille</div></div>`).join('');
-      return `<div class="row ${String(s.id)===String(animationSaleId)?'sale-entry':''}" ${String(s.id)===String(animationSaleId)?`data-sale-animation="${esc(s.id)}"`:''} style="width:100%;gap:9px;align-items:center;cursor:pointer" data-act="saledetail" data-id="${s.id}"><div class="grow" style="min-width:0"><div class="t">${dateLabel}</div>${salePaymentHTML(s)}${itemLines}</div></div>`;
-    }) : `<div class="sub">Aucune transaction enregistrée pour cette vente.</div>`;
-    const pend=campaignPendingCredit(c);
-    return `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(c)}</span></span><span class="sale-active-amount-wrap"><span data-active-total="old">${money(campaignCollectedRevenue(c))}</span></span></div>${pend>0?`<div class="sale-active-pending">Crédit en attente : ${money(pend)}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${rows}</div></details></div></div>`;
-  }).join('')}</div>` : '';
-  const currentProducts = active ? db.products.filter(p=>p.forSale!==false && (active.status!=='active' || Number(p.stock)>0)).map(p=>{const stock=Math.max(0,Number(p.stock)||0);const stockClass=stock<=2?'critical':stock<=lowThreshold()?'low':'good';return `<div data-product-palette="${esc(p.id)}" style="display:flex;gap:9px;align-items:center;min-width:0;margin:7px 0;padding:9px 11px;border:1px solid #e1e8f0;border-radius:12px;background:#f5f8fc;color:#142b45;overflow:visible"><div style="position:relative;width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center"><div class="ic" style="width:42px;height:42px;display:grid;place-items:center">${p.image?`<img src="${p.image}" alt="${esc(p.name)}" style="width:42px;height:42px;object-fit:contain;border-radius:8px">`:'🥤'}</div><span class="sales-stock-dot ${stockClass}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="grow" style="min-width:0;flex:1 1 auto"><div class="t" style="white-space:normal;overflow-wrap:anywhere;color:#142b45">${esc(p.name)}</div></div><div class="badge">${money(p.price)}</div></div>`;}).join('') : '';
-  const activeSales = active ? campaignSales(active).filter(s=>Array.isArray(s.items) && s.items.length>0).slice().sort((a,b)=>{
-    return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0); // jour par jour ; crédits impayés en premier dans chaque jour
-  }) : [];
-  const salesHTMLFor = list => list.length ? groupByDay(list,s=>{
-    const dt=new Date(s.date||s.createdAt||Date.now());
-    const dateLabel=Number.isNaN(dt.getTime())?'Date inconnue':dt.toLocaleDateString('fr-FR')+' · '+dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    const isPendingCredit=creditRemaining(s)>0;
-    const itemLines=(s.items||[]).map((i,itemIndex)=>`<div class="active-sale-product" data-product-palette="${esc(i.productId)}"><div class="active-sale-product-top"><div class="active-sale-product-name"><b>${Math.max(0,Number(i.qty)||0)} × ${esc(i.name)}</b></div><div class="active-sale-product-total">${money((Number(i.price)||0)*(Number(i.qty)||0))}</div><button class="active-sale-product-delete" type="button" data-act="deleteSaleItem" data-id="${s.id}" data-index="${itemIndex}" aria-label="Supprimer ${esc(i.name)} de cette vente" title="Supprimer ce produit de la vente">🗑️</button></div><div class="active-sale-product-unit">${money(i.price)} / bouteille</div></div>`).join('') || '<div class="sub">Aucun produit dans cette vente.</div>';
-    const content=`<div class="t">${dateLabel}</div>${salePaymentHTML(s)}<div style="margin-top:9px">${itemLines}</div>`;
-    return `<div class="sale-history-card" style="margin:6px 0;padding:8px 10px;border:2px solid ${isPendingCredit?'#ef9a35':'var(--line,#d7e0eb)'};border-radius:14px;background:${isPendingCredit?'#fff8e8':'var(--card,rgba(128,128,128,.06))'};box-shadow:${isPendingCredit?'0 2px 7px rgba(180,83,9,.10)':'none'}">
-      <div class="row ${String(s.id)===String(animationSaleId)?'sale-entry':''}" ${String(s.id)===String(animationSaleId)?`data-sale-animation="${esc(s.id)}"`:''} style="width:100%;gap:9px;align-items:center;cursor:pointer" data-act="saledetail" data-id="${s.id}"><div class="grow" style="min-width:0;width:100%">${content}</div></div>
-    </div>`;
-  },{pendingFirst:true}) : '';
-  const activeSalesHTML = salesHTMLFor(activeSales);
   const queuedList = queuedCampaigns();
-  const queuedBoxHTML = queuedList.map((c,qi)=>{
-    const label='Vente N'+(numbered.length+1+qi), sales=campaignSales(c).filter(x=>Array.isArray(x.items)&&x.items.length>0).slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
-    return `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${label} · prochaine · ${fmtCrates(campaignCrates(c))}/${campaignCratesTarget()} casiers</span></span><span class="sale-active-amount-wrap"><span>${money(campaignCollectedRevenue(c))}</span></span></div>${campaignPendingCredit(c)>0?`<div class="sale-active-pending">Crédit en attente : ${money(campaignPendingCredit(c))}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${salesHTMLFor(sales)||'<div class="sub">Aucune vente pour le moment.</div>'}</div></details></div></div>`;
-  }).join('');
-  // Même "box" que les anciennes ventes : les produits achetés sont regroupés dans un bloc repliable.
-  const activeBoxHTML = active ? `<div class="sale-active-wrap"><div class="sale-active-box" style="margin:8px 0 0;padding:8px;border-radius:12px"><details class="sale-active-toggle"><summary><div class="sale-active-summary-row"><span class="sale-current-label"><span class="marquee-text">${saleLabel(active)} ${active.status==='active'?'en cours':'terminée'}</span></span><span class="sale-active-amount-wrap"><span data-active-total="1">${money(campaignCollectedRevenue(active))}</span></span></div>${campaignPendingCredit(active)>0?`<div class="sale-active-pending">Crédit en attente : ${money(campaignPendingCredit(active))}</div>`:''}</summary><div class="sale-active-details" style="margin-top:10px">${activeSalesHTML||'<div class="sub">Aucun produit acheté pour le moment.</div>'}</div></details></div></div>` : '';
+  const validSales = c => campaignSales(c).filter(s=>Array.isArray(s.items)&&s.items.length>0).slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
+  const PAY = {'Espèces':['💵','#dcfce7','#15803d'],'Wave':['📱','#dbeafe','#1d4ed8'],'Mobile Money':['📱','#dbeafe','#1d4ed8'],'Crédit':['⏳','#ffedd5','#c2410c']};
+  const saleCard = (s,c) => {
+    const dt=new Date(s.date||s.createdAt||Date.now());
+    const time=Number.isNaN(dt.getTime())?'—':dt.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    const pending=creditRemaining(s)>0, isCredit=s.payment==='Crédit';
+    const m=PAY[s.payment]||['💳','#e2e8f0','#334155'];
+    const label=s.payment==='Mobile Money'?'Wave':(s.payment||'Non précisé');
+    const chip=`<span class="vx-chip" style="background:${m[1]};color:${m[2]}">${m[0]} ${esc(label)}${isCredit&&s.debtorName?' · '+esc(s.debtorName):''}</span>`;
+    const mine=(i)=>!c||!(s.items||[]).some(x=>x&&x.campaignId)||String(i.campaignId||s.campaignId||'')===String(c.id);
+    const allCamps=[...new Set((s.items||[]).map(i=>String(i.campaignId||'')).filter(Boolean))];
+    const split=c&&allCamps.length>1;
+    const items=(s.items||[]).map((i,ix)=>!mine(i)?'':`<div class="vx-item" data-product-palette="${esc(i.productId)}"><span class="vx-q">${Math.max(0,Number(i.qty)||0)}×</span><span class="vx-n">${esc(i.name)}</span><span class="vx-p">${money((Number(i.price)||0)*(Number(i.qty)||0))}</span><button type="button" class="vx-del" data-act="deleteSaleItem" data-id="${s.id}" data-index="${ix}" aria-label="Supprimer ${esc(i.name)} de cette vente" title="Supprimer ce produit de la vente">🗑️</button></div>`).join('');
+    const anim=String(s.id)===String(animationSaleId);
+    return `<div class="vx-sale ${pending?'pending':''} ${anim?'sale-entry':''}" ${anim?`data-sale-animation="${esc(s.id)}"`:''} data-act="saledetail" data-id="${s.id}">
+      <div class="vx-sale-top"><span class="vx-time">${time}</span>${chip}<b class="vx-total">${money(split?saleShareFor(s,c):s.total)}</b></div>
+      ${split?`<div class="vx-split">Vente partagée entre ${allCamps.length} campagnes · total ${money(s.total)}</div>`:''}
+      <div class="vx-items">${items}</div>
+      ${isCredit?vxCreditHTML(s):''}
+    </div>`;
+  };
+  const salesList = (list,c) => list.length ? groupByDay(list,s=>saleCard(s,c),{pendingFirst:true}) : '<div class="vx-empty">Aucune vente pour le moment.</div>';
+  const campBox = (c,title,badge,badgeCol,opts) => {
+    const list=validSales(c), pend=campaignPendingCredit(c), id='vx-'+c.id;
+    const open = boxOpen[id]!==undefined ? boxOpen[id] : !!opts.open;
+    return `<details id="${esc(id)}" class="vx-camp" ${open?'open':''}>
+      <summary>
+        <span class="vx-camp-l"><b>${esc(title)}</b><span class="vx-badge" style="background:${badgeCol[0]};color:${badgeCol[1]}">${badge}</span><span class="vx-sub">${list.length} vente${list.length>1?'s':''}${pend>0?' · <span class="vx-red">Crédit '+money(pend)+'</span>':''}</span></span>
+        <span class="vx-camp-r"><b ${opts.total?'data-active-total="1"':''}>${money(campaignCollectedRevenue(c))}</b><span class="vx-chev">⌄</span></span>
+      </summary>
+      <div class="vx-camp-body">${salesList(list,c)}</div>
+    </details>`;
+  };
+  const G=['#dcfce7','#15803d'], Y=['#fef3c7','#b45309'], S=['#e2e8f0','#475569'];
+  const boxes=[];
+  if(active) boxes.push(campBox(active,saleLabel(active),active.status==='active'?'EN COURS':'TERMINÉE',active.status==='active'?G:S,{open:true,total:true}));
+  queuedList.forEach((c,qi)=>boxes.push(campBox(c,'Vente N'+(numbered.length+1+qi),'PROCHAINE · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',Y,{})));
+  const old = numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse();
+  old.forEach(c=>boxes.push(campBox(c,saleLabel(c),'TERMINÉE',S,{})));
+
+  const products = active ? db.products.filter(p=>p.forSale!==false && (active.status!=='active' || Number(p.stock)>0)).map(p=>{
+    const stock=Math.max(0,Number(p.stock)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
+    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}<span class="vx-dot ${cls}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div></div>`;
+  }).join('') : '';
+
+  const todayKey=localDay(new Date().toISOString());
+  const todaySales=(db.sales||[]).filter(s=>localDay(s.date||s.createdAt||'')===todayKey);
+  const todayCash=todaySales.reduce((n,s)=>n+(Number(s.total)||0)-creditRemaining(s),0);
+  const pendAll=pendingCreditsTotal();
+  const tile=(l,v,sub,col)=>`<div class="vx-tile"><div class="vx-tl">${l}</div><div class="vx-tv" style="color:${col}">${v}</div><div class="vx-ts">${sub}</div></div>`;
   return `
     <div class="hdr"><h1>Ventes</h1></div>
     ${backupBannerHTML()}
     ${pendingOrdersHTML()}
     ${pendingCreditsHTML()}
-    <section id="sales-history-group" style="margin:14px 0;padding:0 12px 12px;border:0;border-radius:14px;background:transparent">
-      <div class="new-sale-products">
-        ${active ? `<div class="sub">${active.status==='active'?'Produits actuellement en vente':'Produits de la dernière vente'} · ${esc(active.name||'Campagne')}</div>${currentProducts||'<div class="empty">Aucun produit actuellement en vente.</div>'}` : `<div class="empty">Aucune campagne active pour le moment.</div>`}
+    <section id="vx">
+      <div class="vx-tiles">
+        ${tile("Aujourd'hui",money(todayCash),todaySales.length+' vente'+(todaySales.length>1?'s':''),'#15803d')}
+        ${tile(active?saleLabel(active):'Campagne',active?money(campaignCollectedRevenue(active)):'—',active&&active.status==='active'?'en cours':'encaissé','#102b55')}
+        ${tile('Crédit dû',money(pendAll),pendingDebtorCount()+' client'+(pendingDebtorCount()>1?'s':''),pendAll>0?'#c2410c':'#64748b')}
       </div>
-      <div class="sales-history-container">
-        <div class="sales-history-container-title">📚 Historique des ventes</div>
-        ${activeBoxHTML}${queuedBoxHTML}
-        ${oldHTML}
-      </div>
-    </section>
-  `;
+      <div class="vx-h">${active?(active.status==='active'?'En vente':'Dernière vente')+' · '+esc(active.name||'Campagne'):'En vente'}</div>
+      ${active?(products?`<div class="vx-prods">${products}</div>`:'<div class="vx-empty">Aucun produit actuellement en vente.</div>'):'<div class="vx-empty">Aucune campagne active.</div>'}
+      <div class="vx-h">📚 Historique des ventes</div>
+      ${boxes.join('')||'<div class="vx-empty">Aucune vente enregistrée.</div>'}
+    </section>`;
 }
 
 /* ---------- ONGLET BÉNÉFICE ---------- */
@@ -4074,6 +4160,11 @@ function renderStats(){
         </div>
       </div>
     </div>
+    <div class="list" style="margin-top:12px;padding:12px">
+      <div class="s" style="text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
+      <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin-top:8px;${window.mmNewVer?'background:#15803d;color:#fff':''}">${window.mmNewVer?'⬇️ Actualiser vers v'+esc(window.mmNewVer):'🔄 Rechercher une mise à jour'}</button>
+      <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px"></div>
+    </div>
     <div style="height:20px"></div>
   `;
 }
@@ -4803,9 +4894,6 @@ function openSettings(){
       </select>
     </label>
     <button class="btn primary full" data-act="savesettings">Enregistrer</button>
-    <div class="s" style="margin-top:10px;text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
-    <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin-top:8px;${window.mmNewVer?'background:#15803d;color:#fff':''}">${window.mmNewVer?'⬇️ Actualiser vers v'+esc(window.mmNewVer):'🔄 Rechercher une mise à jour'}</button>
-    <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px"></div>
   `);
 }
 
@@ -4983,13 +5071,13 @@ document.addEventListener('change', async e=>{
     const img=await new Promise((resolve,reject)=>{
       const image=new Image(); image.onload=()=>resolve(image); image.onerror=()=>reject(new Error('Image non reconnue')); image.src=data;
     });
-    const max=600, scale=Math.min(1,max/Math.max(img.width,img.height));
+    const max=256, scale=Math.min(1,max/Math.max(img.width,img.height));
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale));
     const ctx=canvas.getContext('2d');
     if(!ctx) throw new Error('Canvas indisponible');
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    pendingProductImage=canvas.toDataURL('image/jpeg',0.78);
+    pendingProductImage=canvas.toDataURL('image/jpeg',0.8);
     const preview=document.getElementById('product-image-preview');
     if(preview) preview.innerHTML=`<img src="${pendingProductImage}" alt="Aperçu du produit" style="width:72px;height:72px;object-fit:contain;border-radius:10px"> <span class="s">Photo prête à être enregistrée</span>`;
     toast('Photo chargée');
@@ -5206,6 +5294,29 @@ document.addEventListener('change', e => {
   }
 });
 
+/* Anciennes photos produits (grandes, ~100 Ko chacune) : réduites une seule fois pour alléger l'ouverture */
+async function optimizeProductImages(){
+  try{
+    db.meta=db.meta||{};
+    const big=(db.products||[]).filter(p=>p.image && p.image.length>30000 && p.image.indexOf('data:image')===0);
+    if(!big.length){ db.meta.imgOpt=1; return; }
+    let changed=0;
+    for(const p of big){
+      try{
+        const img=await new Promise((res,rej)=>{const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=p.image;});
+        const sc=Math.min(1,256/Math.max(img.width,img.height)), cv=document.createElement('canvas');
+        cv.width=Math.max(1,Math.round(img.width*sc)); cv.height=Math.max(1,Math.round(img.height*sc));
+        const cx=cv.getContext('2d'); if(!cx) continue;
+        cx.drawImage(img,0,0,cv.width,cv.height);
+        const out=cv.toDataURL('image/jpeg',0.8);
+        if(out.length<p.image.length){ p.image=out; changed++; }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,30));
+    }
+    if(changed){ db.meta.imgOpt=1; saveDB(); render(); }
+  }catch(e){}
+}
+
 /* =========================================================
    DÉMARRAGE
    ========================================================= */
@@ -5219,7 +5330,9 @@ if(pinSet()) showLockScreen();
 const reminderDue=hadLocal && backupReminderDue();
 if(reminderDue) setTimeout(showBackupReminder,700);
 if(hadLocal){
-  idbSave(); try{ autoSnapshot(true); }catch(e){}
+  /* Travail de fond reporté : l'écran s'affiche d'abord, les copies de secours se font ensuite */
+  setTimeout(()=>{ idbSave(); try{ autoSnapshot(true); }catch(e){} }, 3500);
+  setTimeout(optimizeProductImages, 1800);
 }else{
   idbLoad().then(raw => {
     if(!raw) return;
