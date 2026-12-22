@@ -130,6 +130,9 @@ h1{font-size:26px;letter-spacing:-.5px;font-weight:700}
 /* Ma Caisse : bouton orange distinctif */
 .btn.ma-caisse{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;border:1px solid #c2410c;box-shadow:0 3px 10px rgba(249,115,22,.28);font-weight:750}
 .btn.ma-caisse:active{filter:brightness(.92);opacity:1}
+.btn.close-camp{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;border:1px solid #991b1b;box-shadow:0 3px 10px rgba(220,38,38,.25);font-weight:750;padding:13px 8px;line-height:1.25}
+.btn.close-camp:active{filter:brightness(.92);opacity:1}
+.btn.close-camp small{display:block;font-size:11px;font-weight:700;opacity:.9;margin-top:2px}
 /* Bouton de sauvegarde visible dans l'en-tête de Vendre */
 .hdr .btn[data-act="export"]{background:#16a34a;color:#fff;border:1px solid #12823c;box-shadow:0 3px 10px rgba(22,163,74,.28);font-weight:700}
 .hdr .btn[data-act="export"]:active{background:#12823c;opacity:1}
@@ -1112,6 +1115,7 @@ function restockAllocate(p){
   if(!e){ e={productId:p.id,quantity:0,cost,perCrate:per}; q.openingStock.push(e); }
   e.quantity+=add; e.cost=cost; e.perCrate=per;
   q.stockValue=(Number(q.stockValue)||0)+cost*add/per;
+  noteRestock(q.id,cost*add/per);
   const started=activateQueuedIfReady(false);
   if(started) setTimeout(()=>toast('🟢 '+(started.name||'Campagne')+' démarrée : '+campaignCratesTarget()+' casiers atteints'),800);
   return true;
@@ -1144,6 +1148,7 @@ function startNewCampaign(){
   const opening=stocked.map(p=>{const quantity=sellStock(p);p.totalBottles=quantity;p.totalSale=(Number(p.price)||0)*quantity;return {productId:p.id,quantity,cost:Number(p.cost)||0,perCrate:Number(p.perCrate)||12};});
   const c={id:uid(),name:'Campagne '+(db.campaigns.length+1),createdAt:new Date().toISOString(),closedAt:null,status:'active',stockValue:opening.reduce((sum,p)=>sum+p.cost*p.quantity/Math.max(1,p.perCrate),0),openingStock:opening};
   db.campaigns.push(c);db.activeCampaignId=c.id;saveDB();render();toast('Nouvelle campagne démarrée');
+  noteRestock(c.id,c.stockValue);
 }
 
 /* Sauvegarde automatique à chaque action : localStorage + copie IndexedDB */
@@ -2286,7 +2291,7 @@ function hashStr(str){
 const pinHash=p=>hashStr('mm|'+p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole='owner';
-const MANAGER_BLOCKED=['closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
+const MANAGER_BLOCKED=['withdrawadd','withdrawsave','withdrawdel','closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
 (function(){
   const st=document.createElement('style');
   st.textContent='body.role-manager button[data-act="'+MANAGER_BLOCKED.join('"],body.role-manager button[data-act="')+'"]{display:none!important}'
@@ -2611,8 +2616,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.12';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261221b'; /* identifiant technique de la version */
+const APP_VERSION = '3.14';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261222a'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2906,6 +2911,8 @@ function benExpensesHTML(r, st){
       <details id="ben-exp" ${boxOpen['ben-exp']?'open':''} style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;font-size:13px;color:#1d4ed8">Voir les ${st.exps.length} dépense${st.exps.length>1?'s':''}</summary><div style="max-height:45vh;overflow-y:auto;margin-top:4px">${rows}</div></details>` : '<div class="s">Aucune dépense enregistrée sur cette période.</div>'}
     </div>`;
 }
+function wdSum(r){ const l=withdrawalsList().filter(w=>inRange(w.date,r)); return l.length?money(l.reduce((n,w)=>n+(Number(w.amount)||0),0)):'Aucun'; }
+function lossSum(r){ const l=lossesList().filter(x=>inRange(x.date,r)); const b=l.reduce((n,x)=>n+lossBottles(x),0); return l.length?b+' bouteille'+(b>1?'s':''):'Aucune'; }
 function benDashboardHTML(){
   const r = periodRange(benPeriod), st = benStats(r);
   const pill = (id, label) => `<button type="button" data-act="benperiod" data-id="${id}" style="flex:1;padding:10px 4px;border-radius:12px;border:2px solid ${benPeriod===id?'#102b55':'#e5e5ea'};background:${benPeriod===id?'#102b55':'#fff'};color:${benPeriod===id?'#fff':'#102b55'};font-weight:800;font-size:13px">${label}</button>`;
@@ -2920,12 +2927,11 @@ function benDashboardHTML(){
       ${tile('Crédit en attente', money(pend), debtors.length + ' client' + (debtors.length>1?'s':'') + ' débiteur' + (debtors.length>1?'s':''), '#b45309')}
       ${tile('Dépenses', money(st.expenses), st.exps.length + ' charge' + (st.exps.length>1?'s':'') + ' enregistrée' + (st.exps.length>1?'s':''), '#dc2626')}
     </div>
-    <div class="two" style="margin-top:20px"><button type="button" class="btn primary" data-act="expenseadd">＋ Ajouter une dépense</button><button type="button" class="btn" data-act="benpdf" style="background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod==='day'?'jour':benPeriod==='week'?'7 jours':'mois'}</button></div>
+    <div class="two" style="margin-top:20px"><button type="button" class="btn primary" data-act="expenseadd">＋ Ajouter une dépense</button><button type="button" class="btn" data-act="benpdf" style="background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod==='day'?'jour':benPeriod==='week'?'7 jours':'mois'}</button></div><button type="button" class="btn" data-act="withdrawadd" style="margin-top:10px;width:100%;padding:13px;font-weight:800">🔁 Prélèvement pour ravitaillement</button>
 
-    <div class="sec-title">Dépenses</div>
-    ${benExpensesHTML(r, st)}
-    <div class="sec-title">Pertes</div>
-    ${lossesBoxHTML(r)}
+    ${benSection('ben-sec-exp','💸 Dépenses',st.exps.length?money(st.expenses):'Aucune',benExpensesHTML(r, st))}
+    ${benSection('ben-sec-wd','🔁 Prélèvements',wdSum(r),withdrawalsBoxHTML(r))}
+    ${benSection('ben-sec-loss','📉 Pertes',lossSum(r),lossesBoxHTML(r))}
 
     `;
 }
@@ -3652,9 +3658,95 @@ function campaignExtraRowsHTML(c){
     ${line('Valeur du stock initial',money(init))}${extra>0?line('Approvisionnements supplémentaires',money(extra)):''}
     ${line('Casiers rechargés',fmtCrates(campaignCrates(c)))}${c.closing?line('Quantité vendue',c.closing.soldQty+' bouteille'+(c.closing.soldQty>1?'s':''))+line('Quantité restante',(c.closing.remainingQty||0)+' bouteille'+((c.closing.remainingQty||0)>1?'s':'')):''}
     ${leftoverRowsHTML(c)}
+    ${campaignCashRowsHTML(c,12)}
     ${line('Produits vendus',sold||'Aucun')}
     ${lq>0?line('Pertes (au prix de vente)',lq+' bouteille'+(lq>1?'s':'')+' · '+money(lv),'#dc2626'):''}
   </div>`;
+}
+/* ---------- Prélèvements pour ravitaillement (capital réinvesti) : ne touchent ni VT, ni VS, ni dépenses, ni bénéfices ---------- */
+function withdrawalsList(){ db.withdrawals=Array.isArray(db.withdrawals)?db.withdrawals:[]; return db.withdrawals; }
+function campaignWithdrawn(c){ return withdrawalsList().filter(w=>String(w.fromCampaignId)===String(c.id)).reduce((n,w)=>n+(Number(w.amount)||0),0); }
+function campaignFunded(c){ return withdrawalsList().filter(w=>String(w.toCampaignId)===String(c.id)).reduce((n,w)=>n+(Number(w.amount)||0),0); }
+function campaignCash(c){ return campaignCollectedRevenue(c)-campaignExpenses(c)-campaignWithdrawn(c); }
+function campaignCashRowsHTML(c,fs){
+  const line=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef0f4;font-size:${fs||13}px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right;overflow-wrap:anywhere">${v}</b></div>`;
+  const exp=campaignExpenses(c), w=campaignWithdrawn(c), f=campaignFunded(c), cash=campaignCash(c);
+  return line('Argent encaissé',money(campaignCollectedRevenue(c)))+(exp>0?line('Dépenses','− '+money(exp),'#dc2626'):'')+(w>0?line('Capital réinvesti (ravitaillement)','− '+money(w),'#b45309'):'')+line('Reste en caisse',money(cash),cash<0?'#dc2626':'#15803d')+(f>0?line('Stock financé par la caisse',money(f)):'');
+}
+function withdrawalCampaignLabel(id){ const c=(db.campaigns||[]).find(x=>String(x.id)===String(id)); return c?(c.name||'Campagne')+' N°'+campaignNum(c):'—'; }
+function withdrawalsBoxHTML(r){
+  const list=withdrawalsList().filter(w=>inRange(w.date,r)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const tot=list.reduce((n,w)=>n+(Number(w.amount)||0),0);
+  const rows=list.map(w=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div style="min-width:0"><div style="font-weight:800;color:#142b45;overflow-wrap:anywhere">${esc(withdrawalCampaignLabel(w.fromCampaignId))} → stock ${esc(withdrawalCampaignLabel(w.toCampaignId))}</div><div style="font-size:12px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(w.date))}${w.note?' · '+esc(w.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#b45309">${money(w.amount)}</b><button type="button" data-act="withdrawdel" data-id="${esc(w.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
+  return `<div style="background:#fff;border:1.5px solid #fde68a;border-radius:14px;padding:12px">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px">🔁 Prélèvements</div><div style="font-weight:900;color:#b45309;font-size:14px">${list.length?money(tot):'Aucun'}</div></div>
+    ${rows}
+    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Argent pris dans la caisse d'une campagne pour acheter le stock suivant. Ce n'est pas une dépense : VT, VS et bénéfices ne changent pas.</div>
+    <button type="button" class="btn" data-act="withdrawadd" style="margin-top:10px;width:100%;padding:12px;font-weight:800">＋ Prélèvement pour ravitaillement</button>
+  </div>`;
+}
+function withdrawalSourceOptions(destId,selId){
+  const list=(db.campaigns||[]).filter(c=>String(c.id)!==String(destId)).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  let best=selId; if(!best){ let m=-Infinity; list.forEach(c=>{const v=campaignCash(c); if(v>m){m=v;best=c.id;}}); }
+  return list.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(best)?'selected':''}>${esc(c.name||'Campagne')} N°${campaignNum(c)} · reste ${esc(money(campaignCash(c)))}</option>`).join('');
+}
+function openWithdrawalForm(){
+  const camps=(db.campaigns||[]).slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  if(camps.length<2){ toast('Il faut au moins deux campagnes'); return; }
+  const today=localDay(new Date().toISOString());
+  const dest=(closableCampaigns()[0]||camps[0]).id;
+  const sel='width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45';
+  modal(`<div class="sheet-h"><h2>Prélèvement pour ravitaillement</h2><button data-act="close">✕</button></div>
+    <label>Montant<input id="wd-amount" type="text" data-money="1" inputmode="numeric" placeholder="Ex. 16.000"></label>
+    <label>Prélevé sur la caisse de<select id="wd-from" style="${sel}">${withdrawalSourceOptions(dest)}</select></label>
+    <label>Pour le stock de<select id="wd-to" style="${sel}">${camps.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(dest)?'selected':''}>${esc(c.name||'Campagne')} N°${campaignNum(c)}</option>`).join('')}</select></label>
+    <label>Date<input id="wd-date" type="date" value="${today}" max="${today}"></label>
+    <label>Note (facultatif)<input id="wd-note" type="text" maxlength="80" placeholder="Ex. Achat 3 casiers"></label>
+    <button class="btn primary full" data-act="withdrawsave" style="margin-top:14px;padding:15px;font-size:16px">Enregistrer le prélèvement</button>`);
+}
+function addWithdrawal(o){
+  withdrawalsList().unshift({id:uid(),date:o.date||new Date().toISOString(),amount:Math.round(o.amount),fromCampaignId:o.from,toCampaignId:o.to,note:o.note||'',auto:!!o.auto});
+  saveDB();
+}
+function saveWithdrawal(){
+  const amount=Math.round(parseMoney(document.getElementById('wd-amount')?.value));
+  const from=document.getElementById('wd-from').value, to=document.getElementById('wd-to').value;
+  if(!(amount>0)){ toast('Saisis le montant prélevé'); return; }
+  if(String(from)===String(to)){ toast('Choisis deux campagnes différentes'); return; }
+  const day=document.getElementById('wd-date').value||localDay(new Date().toISOString());
+  const [y,m,d]=day.split('-').map(Number), now=new Date();
+  const date=(localDay(now.toISOString())===day)?now:new Date(y,m-1,d,12,0,0);
+  addWithdrawal({amount,from,to,date:date.toISOString(),note:document.getElementById('wd-note').value.trim()});
+  closeModal(); render(); toast('🔁 Prélèvement enregistré — '+money(amount));
+}
+function deleteWithdrawal(id){
+  const w=withdrawalsList().find(x=>String(x.id)===String(id)); const cl=x=>{const c=(db.campaigns||[]).find(k=>String(k.id)===String(x));return c&&c.status==='closed';};
+  if(w&&(cl(w.fromCampaignId)||cl(w.toCampaignId))){ toast('🔒 Une campagne concernée est clôturée'); return; }
+  askConfirm('Supprimer ce prélèvement ? L’argent revient dans la caisse de la campagne.',()=>{ db.withdrawals=withdrawalsList().filter(w=>String(w.id)!==String(id)); saveDB(); render(); toast('Prélèvement supprimé'); },'Supprimer');
+}
+/* Proposition automatique au ravitaillement (regroupée : un seul message même si tu ajoutes plusieurs casiers) */
+let restockNotes={}, restockTimer=null;
+function noteRestock(campaignId,value){
+  if(!campaignId||!(value>0)||(typeof appRole!=='undefined'&&appRole==='manager')) return;
+  restockNotes[campaignId]=(restockNotes[campaignId]||0)+value;
+  clearTimeout(restockTimer); restockTimer=setTimeout(promptNextWithdrawal,2500);
+}
+function promptNextWithdrawal(){
+  const ids=Object.keys(restockNotes); if(!ids.length) return;
+  const dest=ids[0], value=Math.round(restockNotes[dest]); delete restockNotes[dest];
+  const c=(db.campaigns||[]).find(x=>String(x.id)===String(dest));
+  if(!c||(db.campaigns||[]).length<2||!(value>0)){ promptNextWithdrawal(); return; }
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Ravitaillement</div>
+    <div style="font-size:13px;color:#475569;margin-bottom:10px;line-height:1.4">Stock ajouté à <b>${esc(c.name||'la campagne')} N°${campaignNum(c)}</b> : ${money(value)} à l'achat.<br>Enregistrer un prélèvement sur la caisse ?</div>
+    <input id="wd-amount" type="text" data-money="1" inputmode="numeric" value="${fmtDots(value)}" style="${OV_INPUT}">
+    <select id="wd-from" style="${OV_INPUT};margin-top:8px">${withdrawalSourceOptions(dest)}</select>
+    <div style="font-size:11px;color:#64748b;font-weight:700;margin-top:6px">Tu peux corriger le montant. « Annuler » n'enregistre aucun prélèvement.</div>
+    <div id="ov-err" style="min-height:16px;font-size:12px;font-weight:700;color:#dc2626;margin-top:4px"></div>${ovButtons('Enregistrer')}`,()=>setTimeout(promptNextWithdrawal,200));
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{
+    const amount=Math.round(parseMoney(ov.querySelector('#wd-amount').value)), from=ov.querySelector('#wd-from').value;
+    if(!(amount>0)) return ovError(ov,'Saisis le montant prélevé');
+    addWithdrawal({amount,from,to:dest,auto:true}); ov.remove(); render(); toast('🔁 Prélèvement enregistré — '+money(amount)); setTimeout(promptNextWithdrawal,300);
+  };
 }
 /* ---------- Clôture manuelle d'une campagne ---------- */
 function campaignRecap(c){
@@ -3694,6 +3786,7 @@ function showCloseRecap(id){
     ${li('Casiers rechargés',fmtCrates(r.crates))}${li('Bouteilles vendues',r.sold)}${li('Bouteilles restantes',r.remaining+(rest?'<br><span style="font-size:11px;font-weight:700;color:#64748b">'+rest+'</span>':''))}
     ${li('Total des ventes (VT)',money(r.vt))}${li('Total du stock acheté (VS)',money(r.vs))}${li('Dépenses enregistrées',money(r.exp),'#dc2626')}
     ${r.lossQty>0?li('Pertes (déjà dans le bénéfice)',r.lossQty+' bouteille'+(r.lossQty>1?'s':'')+' · '+money(r.lossValue),'#dc2626'):''}
+    ${campaignWithdrawn(c)>0?li('Capital réinvesti (ravitaillement)',money(campaignWithdrawn(c)),'#b45309')+li('Reste en caisse',money(campaignCash(c)),campaignCash(c)<0?'#dc2626':'#15803d'):''}
     <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;margin-top:8px;border-radius:12px;background:${r.profit>=0?'#ecfdf5':'#fef2f2'};border:1px solid ${r.profit>=0?'#bbf7d0':'#fecaca'}"><span style="font-weight:800">Bénéfice (VT − VS − dépenses)</span><b style="color:${r.profit>=0?'#15803d':'#dc2626'}">${money(r.profit)}</b></div>
     <div style="font-size:12px;color:#64748b;font-weight:700;margin-top:8px">${r.remaining>0?'Les bouteilles restantes ne sont pas supprimées ni transférées dans la prochaine campagne : elles sont enregistrées dans le bilan de celle-ci. ':''}Après la clôture, les ventes et les dépenses de cette campagne sont figées.</div>
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-act="close" style="flex:1;padding:13px;font-weight:800">Annuler</button><button class="btn primary" data-act="confirmclosecampaign" data-id="${esc(c.id)}" style="flex:1.4;padding:13px;font-weight:900;background:#dc2626;border-color:#dc2626">Confirmer la clôture</button></div>`);
@@ -3705,7 +3798,7 @@ function confirmCloseCampaign(id){
   const wasActive=c.status==='active';
   const r=campaignRecap(c), now=new Date().toISOString();
   c.status='closed'; c.closedAt=now;
-  c.closing={at:now,manual:true,crates:r.crates,soldQty:r.sold,remainingQty:r.remaining,vt:r.vt,vs:r.vs,expenses:r.exp,profit:r.profit,lossQty:r.lossQty,lossValue:r.lossValue,
+  c.closing={at:now,manual:true,crates:r.crates,soldQty:r.sold,remainingQty:r.remaining,vt:r.vt,vs:r.vs,expenses:r.exp,profit:r.profit,lossQty:r.lossQty,lossValue:r.lossValue,withdrawn:campaignWithdrawn(c),cash:campaignCash(c),
     leftover:r.lines.filter(x=>x.remaining>0).map(x=>({productId:x.productId,name:x.name,qty:x.remaining,cost:x.cost,perCrate:x.perCrate}))};
   let next=null;
   if(wasActive){ db.activeCampaignId=null; next=activateQueuedIfReady(true); }
@@ -3753,6 +3846,7 @@ function campaignPanelsHTML(){
     ${line('Date de début',new Date(c.startedAt||c.createdAt||Date.now()).toLocaleDateString('fr-FR'))}
     ${line('Produits disponibles',rem.length?rem.map(x=>esc(x.name)+' <span style="color:#15803d">'+x.q+'</span>').join('<br>'):'Stock épuisé')}
     ${line('Pertes',lq>0?lq+' bouteille'+(lq>1?'s':'')+' · '+money(lv):'Aucune',lq>0?'#dc2626':'')}
+    ${campaignCashRowsHTML(c)}
   </div>`; };
   let html='';
   if(act) html+=card(act,'#bbf7d0');
@@ -3761,6 +3855,45 @@ function campaignPanelsHTML(){
       `<button type="button" class="btn" data-act="closecampaignid" data-id="${esc(c.id)}" style="margin-top:10px;width:100%;padding:12px;font-weight:900;border:2px solid #dc2626;color:#dc2626;background:#fff">🏁 Clôturer la campagne ${campaignNum(c)}</button>`; });
   if(closableCampaigns().length) html+=`<button type="button" class="btn" data-act="closecampaign" style="margin-top:10px;width:100%;padding:13px;font-weight:900;font-size:15px;border:2px solid #dc2626;color:#dc2626;background:#fff">🏁 Clôturer une campagne${closableCampaigns().length>1?' (choisir)':''}</button>`;
   return html;
+}
+/* ---------- Rubrique Bénéfices : campagnes ouvertes (une carte par campagne) + deux boutons de clôture ---------- */
+function openCampaignCardHTML(c){
+  const n=campaignNum(c), act=c.status==='active';
+  const vt=campaignRevenue(c), vs=Number(c.stockValue)||0, pr=vt-vs;
+  const rem=campaignStockLines(c,'remaining'), lq=campaignLossQty(c), lv=campaignLossValue(c);
+  const exhausted=rem.length===0;
+  const badge=act?['EN COURS','#dcfce7','#15803d']:(exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN ATTENTE','#fef3c7','#b45309']);
+  const tile=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l}${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
+  const line=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef0f4;font-size:13px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right;overflow-wrap:anywhere">${v}</b></div>`;
+  return `<div style="background:#fff;border:2px solid ${act?'#bbf7d0':'#fde68a'};border-radius:16px;padding:12px;margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <b style="font-size:16px;color:#102b55">${act?'🟢':'🟡'} Campagne ${n}</b>
+      <span style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px;background:${badge[1]};color:${badge[2]}">${badge[0]}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px">${tile('VT','Vente totale',vt)}${tile('VS','Valeur stock',vs)}${tile('B','Bénéfice',pr,pr>=0?'#16a34a':'#ef4444')}</div>
+    <div style="margin-top:8px">
+      ${line('Date de début',new Date(c.startedAt||c.createdAt||Date.now()).toLocaleDateString('fr-FR'))}
+      ${line('Produits disponibles',rem.length?rem.map(x=>esc(x.name)+' <span style="color:#15803d">'+x.q+'</span>').join('<br>'):'Stock épuisé')}
+      ${line('Pertes',lq>0?lq+' bouteille'+(lq>1?'s':'')+' · '+money(lv):'Aucune',lq>0?'#dc2626':'')}
+      ${campaignCashRowsHTML(c)}
+    </div>
+  </div>`;
+}
+function closeButtonsHTML(){
+  const list=closableCampaigns().slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
+  if(!list.length) return '';
+  const btn=(c)=>`<button type="button" class="btn close-camp" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>${c.status==='active'?'en cours':'suivante'}</small></button>`;
+  if(list.length===1) return `<div style="margin-top:12px">${btn(list[0])}</div>`;
+  if(list.length===2) return `<div class="two" style="margin-top:12px">${btn(list[0])}${btn(list[1])}</div>`;
+  return `<div class="two" style="margin-top:12px">${btn(list[0])}<button type="button" class="btn close-camp" data-act="closecampaign">🏁 Clôturer…<small>choisir (${list.length} campagnes)</small></button></div>`;
+}
+function campaignsSectionHTML(fallback){
+  const open=(db.campaigns||[]).filter(c=>c.status==='active'||c.status==='queued').sort((a,b)=>{ if(a.status!==b.status) return a.status==='active'?-1:1; return new Date(a.createdAt||0)-new Date(b.createdAt||0); });
+  if(!open.length) return fallback;
+  return `<div class="sec-title" style="margin-top:16px">Campagnes</div>${open.map(openCampaignCardHTML).join('')}${closeButtonsHTML()}`;
+}
+function benSection(id,title,summaryRight,inner){
+  return `<details id="${id}" ${boxOpen[id]?'open':''} style="margin-top:12px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:0 12px"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;font-weight:900;font-size:15px;color:#102b55;list-style:none"><span>${title}</span><span style="font-size:13px;font-weight:800;color:#64748b;text-align:right">${summaryRight} ⌄</span></summary><div style="padding-bottom:12px">${inner}</div></details>`;
 }
 function renderBenefit(){
   refreshDerived();
@@ -3817,8 +3950,7 @@ function renderBenefit(){
   return `<div class="hdr"><h1>Bénéfices</h1></div>
     <div class="sub">Suivi financier, rentabilité, dépenses et bénéfices conservés</div>
     <div class="two" style="margin-top:12px"><button class="btn ma-caisse" data-act="openbenefitbox">💰 Ma Caisse</button><button class="btn primary" data-act="newcampaign">＋ Créer une campagne</button></div>
-    ${current}
-    ${campaignPanelsHTML()}
+    ${campaignsSectionHTML(current)}
     ${benDashboardHTML()}
     <div class="sec-title">Historique des campagnes</div>${history.map(campaignCard).join('')||'<div class="empty">Aucune ancienne campagne enregistrée.</div>'}`;
 }
@@ -4380,6 +4512,7 @@ function adjustProductCrates(id, direction){
     entry.perCrate = per;
     campaign.stockValue = Math.max(0, (Number(campaign.stockValue)||0) + (direction === 'add' ? cost : -cost));
     campaign.extraStockValue = Math.max(0, (Number(campaign.extraStockValue)||0) + (direction === 'add' ? cost : -cost));
+    if(direction === 'add') noteRestock(campaign.id, cost);
   }
 
   saveDB();
@@ -4918,6 +5051,9 @@ document.addEventListener('click', e => {
       case 'closecampaign': openCloseCampaign(); break;
       case 'confirmclosecampaign': confirmCloseCampaign(id); break;
       case 'closecampaignid': showCloseRecap(id); break;
+      case 'withdrawadd': openWithdrawalForm(); break;
+      case 'withdrawsave': saveWithdrawal(); break;
+      case 'withdrawdel': deleteWithdrawal(id); break;
       case 'releaseleftover': releaseLeftover(id); break;
       case 'startqueued':  { const c=(db.campaigns||[]).find(x=>String(x.id)===String(id)); if(!c||c.status!=='queued') break; if(activeCampaign()){ toast('Termine d’abord la campagne en cours'); break; } c.status='active'; c.startedAt=new Date().toISOString(); db.activeCampaignId=c.id; saveDB(); render(); toast('🟢 '+(c.name||'Campagne')+' démarrée'); break; }
       case 'expensesave':  saveExpense(); break;
