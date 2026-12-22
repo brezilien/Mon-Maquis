@@ -130,6 +130,7 @@ h1{font-size:26px;letter-spacing:-.5px;font-weight:700}
 /* Ma Caisse : bouton orange distinctif */
 .btn.ma-caisse{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;border:1px solid #c2410c;box-shadow:0 3px 10px rgba(249,115,22,.28);font-weight:750}
 .btn.ma-caisse:active{filter:brightness(.92);opacity:1}
+.stat .val,.stat b{white-space:nowrap}
 .btn.close-camp{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;border:1px solid #991b1b;box-shadow:0 3px 10px rgba(220,38,38,.25);font-weight:750;padding:13px 8px;line-height:1.25}
 .btn.close-camp:active{filter:brightness(.92);opacity:1}
 .btn.close-camp small{display:block;font-size:11px;font-weight:700;opacity:.9;margin-top:2px}
@@ -1245,7 +1246,7 @@ document.addEventListener('input',e=>{
 function money(n){
   const value = Math.round(Number(n) || 0);
   const formatted = String(Math.abs(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return (value < 0 ? '-' : '') + formatted + ' ' + db.settings.currency;
+  return (value < 0 ? '-' : '') + formatted + '\u00A0' + db.settings.currency;
 }
 
 /* =========================================================
@@ -2616,8 +2617,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.14';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261222a'; /* identifiant technique de la version */
+const APP_VERSION = '3.15';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261222b'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3835,7 +3836,7 @@ function frozenExpenseGuard(id){
 }
 function campaignTilesHTML(c,n){
   const vt=campaignRevenue(c), vs=Number(c.stockValue)||0, pr=vt-vs;
-  const t=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l} ${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
+  const t=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l} ${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
   return `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px">${t('VT','Vente totale',vt)}${t('VS','Valeur stock',vs)}${t('B','Bénéfice',pr,pr>=0?'#16a34a':'#ef4444')}</div>`;
 }
 function campaignPanelsHTML(){
@@ -3863,7 +3864,7 @@ function openCampaignCardHTML(c){
   const rem=campaignStockLines(c,'remaining'), lq=campaignLossQty(c), lv=campaignLossValue(c);
   const exhausted=rem.length===0;
   const badge=act?['EN COURS','#dcfce7','#15803d']:(exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN ATTENTE','#fef3c7','#b45309']);
-  const tile=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l}${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
+  const tile=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l}${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
   const line=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef0f4;font-size:13px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right;overflow-wrap:anywhere">${v}</b></div>`;
   return `<div style="background:#fff;border:2px solid ${act?'#bbf7d0':'#fde68a'};border-radius:16px;padding:12px;margin-top:10px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -3944,7 +3945,7 @@ function renderBenefit(){
   };
   const n=active?campaignNumber(active):1;
   const vt=active?campaignRevenue(active):0, vs=active?(Number(active.stockValue)||0):0, profit=active?campaignProfit(active):0, exp=active?campaignExpenses(active):0;
-  const current=active?`<div class="sec-title" style="margin-top:16px">${active.status==='active'?'🟢 Campagne '+n+' en cours':'🏁 Dernière campagne terminée'}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(13px,3.5vw,17px);font-weight:850;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
+  const current=active?`<div class="sec-title" style="margin-top:16px">${active.status==='active'?'🟢 Campagne '+n+' en cours':'🏁 Dernière campagne terminée'}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px"><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VT ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Vente totale</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;margin-top:6px;overflow-wrap:anywhere">${money(vt)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">VS ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Valeur stock</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;margin-top:6px;overflow-wrap:anywhere">${money(vs)}</div></div><div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">B ${n}</div><div class="s" style="font-size:11px;line-height:1.25">Bénéfice</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;color:${profit>=0?'#16a34a':'#ef4444'};margin-top:6px;overflow-wrap:anywhere">${money(profit)}</div></div></div>`:'<div class="empty" style="margin-top:12px">Aucune campagne en cours. Charge et valide un nouveau stock, puis démarre une campagne.</div>';
   const history=campaigns.filter(c=>c.status==='closed'&&(!active||c.id!==active.id));
   const r=periodRange(benPeriod);
   return `<div class="hdr"><h1>Bénéfices</h1></div>
