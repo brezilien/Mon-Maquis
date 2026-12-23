@@ -825,14 +825,16 @@ input,select,textarea{font-size:16px!important}
 #vx .vx-ts{font-size:11px;color:#64748b;font-weight:700}
 #vx .vx-h{margin:18px 2px 8px;font-size:12px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#f97316}
 #vx .vx-empty{padding:16px;text-align:center;color:#64748b;font-size:13px;font-weight:700;background:#fff;border:1.5px dashed #d7e0eb;border-radius:14px}
-#vx .vx-prods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#vx .vx-prods{display:flex;flex-direction:column;gap:8px}
 #vx .vx-prod{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
 #vx .vx-pimg{position:relative;flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;font-size:24px}
 #vx .vx-pimg img{width:42px;height:42px;object-fit:contain;border-radius:9px}
 #vx .vx-dot{position:absolute;top:-6px;left:-8px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:999px;border:2px solid #fff;background:#16a34a;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
 #vx .vx-dot.low{background:#f59e0b}#vx .vx-dot.critical{background:#ef4444}
+#vx .vx-stk{flex:0 0 auto;font-size:12px;font-weight:900;padding:5px 11px;border-radius:999px;background:#dcfce7;color:#15803d;white-space:nowrap}
+#vx .vx-stk.low{background:#fef3c7;color:#b45309}#vx .vx-stk.critical{background:#fee2e2;color:#dc2626}
 #vx .vx-pt{min-width:0;flex:1}
-#vx .vx-pn{font-size:13px;font-weight:900;color:#102b55;line-height:1.2;overflow-wrap:anywhere}
+#vx .vx-pn{font-size:14px;font-weight:900;color:#102b55;line-height:1.2;overflow-wrap:anywhere}
 #vx .vx-pp{font-size:12px;font-weight:800;color:#15803d;margin-top:3px;white-space:nowrap}
 #vx .vx-camp{margin-top:10px;background:#fff;border:1.5px solid #e5eaf2;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.06)}
 #vx .vx-camp[open]{border-color:#bfdbfe}
@@ -2676,8 +2678,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.18';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261222e'; /* identifiant technique de la version */
+const APP_VERSION = '3.19';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261223a'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2793,14 +2795,14 @@ function renderHistory(){
   };
   const G=['#dcfce7','#15803d'], Y=['#fef3c7','#b45309'], S=['#e2e8f0','#475569'];
   const boxes=[];
-  if(active) boxes.push(campBox(active,saleLabel(active),active.status==='active'?'EN COURS':'TERMINÉE',active.status==='active'?G:S,{open:true,total:true}));
+  if(active) boxes.push(campBox(active,saleLabel(active),active.status==='active'?'EN COURS':'TERMINÉE',active.status==='active'?G:S,{total:true}));
   queuedList.forEach((c,qi)=>boxes.push(campBox(c,'Vente N'+(numbered.length+1+qi),'PROCHAINE · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',Y,{})));
   const old = numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse();
   old.forEach(c=>boxes.push(campBox(c,saleLabel(c),'TERMINÉE',S,{})));
 
   const products = active ? db.products.filter(p=>p.forSale!==false && (active.status!=='active' || Number(p.stock)>0)).map(p=>{
     const stock=Math.max(0,Number(p.stock)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
-    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}<span class="vx-dot ${cls}" aria-label="${stock} bouteilles disponibles">${stock}</span></div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div></div>`;
+    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div><span class="vx-stk ${cls}">${stock} dispo</span></div>`;
   }).join('') : '';
 
   const todayKey=localDay(new Date().toISOString());
