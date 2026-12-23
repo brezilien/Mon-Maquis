@@ -819,6 +819,9 @@ input,select,textarea{font-size:16px!important}
 /* ---------- Onglet Ventes (design v3.16) ---------- */
 #vx{margin:12px 0 8px}
 #vx .vx-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#vx .vx-tiles2{grid-template-columns:1fr 1fr}
+#vx .vx-prod{position:relative}
+#vx .vx-prod .vx-dot{top:-8px;left:-6px;z-index:2}
 #vx .vx-tile{background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:10px 8px;text-align:center;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.05)}
 #vx .vx-tl{font-size:10px;font-weight:800;letter-spacing:.3px;color:#64748b;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vx .vx-tv{font-size:clamp(12px,3.4vw,15px);font-weight:900;margin:5px 0 2px;white-space:nowrap}
@@ -2678,8 +2681,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.19';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261223a'; /* identifiant technique de la version */
+const APP_VERSION = '3.20';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261223b'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2758,7 +2761,7 @@ function renderHistory(){
   const campaigns = (db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const numbered = campaigns.filter(c=>c.status!=='queued');
   const saleNum = c => Math.max(1, numbered.findIndex(x=>String(x.id)===String(c.id))+1);
-  const saleLabel = c => saleNum(c)===1 ? 'Vente initiale' : 'Vente N'+saleNum(c);
+  const saleLabel = c => c.status==='queued' ? 'Vente N'+campaignNum(c) : (saleNum(c)===1 ? 'Vente initiale' : 'Vente N'+saleNum(c));
   const queuedList = queuedCampaigns();
   const validSales = c => campaignSales(c).filter(s=>Array.isArray(s.items)&&s.items.length>0).slice().sort((a,b)=>new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0));
   const PAY = {'Espèces':['💵','#dcfce7','#15803d'],'Wave':['📱','#dbeafe','#1d4ed8'],'Mobile Money':['📱','#dbeafe','#1d4ed8'],'Crédit':['⏳','#ffedd5','#c2410c']};
@@ -2796,14 +2799,16 @@ function renderHistory(){
   const G=['#dcfce7','#15803d'], Y=['#fef3c7','#b45309'], S=['#e2e8f0','#475569'];
   const boxes=[];
   if(active) boxes.push(campBox(active,saleLabel(active),active.status==='active'?'EN COURS':'TERMINÉE',active.status==='active'?G:S,{total:true}));
-  queuedList.forEach((c,qi)=>boxes.push(campBox(c,'Vente N'+(numbered.length+1+qi),'PROCHAINE · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',Y,{})));
+  queuedList.forEach((c,qi)=>boxes.push(campBox(c,'Vente N'+campaignNum(c),'EN COURS · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',G,{})));
   const old = numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse();
   old.forEach(c=>boxes.push(campBox(c,saleLabel(c),'TERMINÉE',S,{})));
 
-  const products = active ? db.products.filter(p=>p.forSale!==false && (active.status!=='active' || Number(p.stock)>0)).map(p=>{
-    const stock=Math.max(0,Number(p.stock)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
-    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div><span class="vx-stk ${cls}">${stock} dispo</span></div>`;
-  }).join('') : '';
+  const openList = (db.campaigns||[]).filter(c=>c.status==='active'||c.status==='queued').sort((a,b)=>{ if(a.status!==b.status) return a.status==='active'?-1:1; return new Date(a.createdAt||0)-new Date(b.createdAt||0); });
+  const prodRows = c => campaignStockLines(c,'remaining').filter(x=>x.p && x.p.forSale!==false).map(x=>{
+    const p=x.p, stock=Math.max(0,Number(x.q)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
+    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><span class="vx-dot ${cls}" aria-label="${stock} bouteilles restantes">${stock}</span><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div></div>`;
+  }).join('');
+  const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h">En vente · Campagne ${campaignNum(c)}</div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
 
   const todayKey=localDay(new Date().toISOString());
   const todaySales=(db.sales||[]).filter(s=>localDay(s.date||s.createdAt||'')===todayKey);
@@ -2816,13 +2821,12 @@ function renderHistory(){
     ${pendingOrdersHTML()}
     ${pendingCreditsHTML()}
     <section id="vx">
-      <div class="vx-tiles">
+      <div class="vx-tiles ${openList.length>=2?'vx-tiles2':''}">
         ${tile("Aujourd'hui",money(todayCash),todaySales.length+' vente'+(todaySales.length>1?'s':''),'#15803d')}
-        ${tile(active?saleLabel(active):'Campagne',active?money(campaignCollectedRevenue(active)):'—',active&&active.status==='active'?'en cours':'encaissé','#102b55')}
+        ${openList.length?openList.map(c=>tile(saleLabel(c),money(campaignCollectedRevenue(c)),'en cours','#102b55')).join(''):tile(active?saleLabel(active):'Campagne',active?money(campaignCollectedRevenue(active)):'—','encaissé','#102b55')}
         ${tile('Crédit dû',money(pendAll),pendingDebtorCount()+' client'+(pendingDebtorCount()>1?'s':''),pendAll>0?'#c2410c':'#64748b')}
       </div>
-      <div class="vx-h">${active?(active.status==='active'?'En vente':'Dernière vente')+' · '+esc(active.name||'Campagne'):'En vente'}</div>
-      ${active?(products?`<div class="vx-prods">${products}</div>`:'<div class="vx-empty">Aucun produit actuellement en vente.</div>'):'<div class="vx-empty">Aucune campagne active.</div>'}
+      ${productsHTML}
       <div class="vx-h">📚 Historique des ventes</div>
       ${boxes.join('')||'<div class="vx-empty">Aucune vente enregistrée.</div>'}
     </section>`;
