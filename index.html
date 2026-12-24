@@ -817,29 +817,36 @@ input,select,textarea{font-size:16px!important}
 @media(prefers-reduced-motion:reduce){#lockscreen #lock-ok,#closedscreen #closed-open,#idlescreen #idle-ok{animation:none}}
 
 /* ---------- Onglet Ventes (design v3.16) ---------- */
-#vx{margin:12px 0 8px}
-#vx .vx-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#vx{margin:26px 0 14px}
+#vx .vx-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#vx .vx-tiles .vx-tile:last-child:nth-child(odd){grid-column:1/-1}
 #vx .vx-tiles2{grid-template-columns:1fr 1fr}
 #vx .vx-prod{position:relative}
-#vx .vx-prod .vx-dot{top:-8px;left:-6px;z-index:2}
+#vx .vx-prod .vx-dot{top:-9px;left:-10px;z-index:2;min-width:25px;height:25px;font-size:12px;box-shadow:0 2px 5px rgba(0,0,0,.25)}
+#vx .vx-prod:has(.vx-dot.low){border-left-color:#f59e0b}#vx .vx-prod:has(.vx-dot.critical){border-left-color:#ef4444}
+#vx .vx-done{margin-top:18px;border:1.5px solid #dbe3ee;border-radius:16px;background:#f1f5f9;overflow:hidden}
+#vx .vx-done>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:15px;font-weight:900;color:#334155;cursor:pointer}
+#vx .vx-done>summary::-webkit-details-marker{display:none}
+#vx .vx-done[open] .vx-chev{transform:rotate(180deg)}
+#vx .vx-done-body{padding:0 10px 14px}
 #vx .vx-tile{background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:10px 8px;text-align:center;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.05)}
 #vx .vx-tl{font-size:10px;font-weight:800;letter-spacing:.3px;color:#64748b;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vx .vx-tv{font-size:clamp(12px,3.4vw,15px);font-weight:900;margin:5px 0 2px;white-space:nowrap}
 #vx .vx-ts{font-size:11px;color:#64748b;font-weight:700}
-#vx .vx-h{margin:18px 2px 8px;font-size:12px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#f97316}
+#vx .vx-h{margin:34px 2px 14px;font-size:12px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:#f97316}
 #vx .vx-empty{padding:16px;text-align:center;color:#64748b;font-size:13px;font-weight:700;background:#fff;border:1.5px dashed #d7e0eb;border-radius:14px}
-#vx .vx-prods{display:flex;flex-direction:column;gap:8px}
-#vx .vx-prod{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
-#vx .vx-pimg{position:relative;flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;font-size:24px}
-#vx .vx-pimg img{width:42px;height:42px;object-fit:contain;border-radius:9px}
+#vx .vx-prods{display:flex;flex-direction:column;gap:14px;padding-top:8px}
+#vx .vx-prod{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 12px 10px 10px;background:#fff;border:1.5px solid #e5eaf2;border-left:5px solid #16a34a;border-radius:16px;box-shadow:0 3px 10px rgba(15,23,42,.08)}
+#vx .vx-pimg{position:relative;flex:0 0 54px;width:54px;height:54px;display:grid;place-items:center;font-size:28px;background:#fff;border-radius:14px;box-shadow:0 2px 6px rgba(15,23,42,.15)}
+#vx .vx-pimg img{width:54px;height:54px;object-fit:cover;border-radius:14px}
 #vx .vx-dot{position:absolute;top:-6px;left:-8px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:999px;border:2px solid #fff;background:#16a34a;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center}
 #vx .vx-dot.low{background:#f59e0b}#vx .vx-dot.critical{background:#ef4444}
 #vx .vx-stk{flex:0 0 auto;font-size:12px;font-weight:900;padding:5px 11px;border-radius:999px;background:#dcfce7;color:#15803d;white-space:nowrap}
 #vx .vx-stk.low{background:#fef3c7;color:#b45309}#vx .vx-stk.critical{background:#fee2e2;color:#dc2626}
-#vx .vx-pt{min-width:0;flex:1}
-#vx .vx-pn{font-size:14px;font-weight:900;color:#102b55;line-height:1.2;overflow-wrap:anywhere}
-#vx .vx-pp{font-size:12px;font-weight:800;color:#15803d;margin-top:3px;white-space:nowrap}
-#vx .vx-camp{margin-top:10px;background:#fff;border:1.5px solid #e5eaf2;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.06)}
+#vx .vx-pt{min-width:0;flex:1;display:flex;align-items:center}
+#vx .vx-pn{font-size:16px;letter-spacing:.2px;font-weight:900;color:#102b55;line-height:1.2;overflow-wrap:anywhere}
+#vx .vx-pp{flex:0 0 auto;margin-left:auto;font-size:14px;font-weight:900;color:#fff;background:linear-gradient(135deg,#f97316,#ea580c);padding:4px 10px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 5px rgba(234,88,12,.3)}
+#vx .vx-camp{margin-top:14px;background:#fff;border:1.5px solid #e5eaf2;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.06)}
 #vx .vx-camp[open]{border-color:#bfdbfe}
 #vx .vx-camp>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;cursor:pointer}
 #vx .vx-camp>summary::-webkit-details-marker{display:none}
@@ -879,6 +886,36 @@ input,select,textarea{font-size:16px!important}
 #vx .vx-cbtns{display:flex;gap:7px;margin-top:8px}
 #vx .vx-cbtn{flex:1;padding:7px 8px;font-size:12px;font-weight:800;border-radius:9px}
 #vx .vx-sale.sale-entry{animation:slideSale .48s cubic-bezier(.2,.8,.25,1) both}
+
+/* ---------- Habillage v3.24 : style unifié, clair et lisible ---------- */
+.sub{text-transform:none!important;color:#64748b!important;font-size:14px!important;margin-bottom:16px!important}
+.fold{margin-top:18px;background:#fff;border:1.5px solid #e5eaf2;border-radius:18px;padding:0 14px 6px;box-shadow:0 3px 10px rgba(15,23,42,.06)}
+.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:15px 0;font-size:15px;font-weight:900;color:#102b55;cursor:pointer}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"⌄";color:#94a3b8;font-size:18px;transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(180deg)}
+.fold-s{margin-top:6px;border-top:1px solid #eef0f4}
+.fold-s>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:13px;font-weight:800;color:#475569;cursor:pointer}
+.fold-s>summary::-webkit-details-marker{display:none}
+.fold-s>summary::after{content:"⌄";color:#94a3b8;font-size:16px;transition:transform .2s}
+.fold-s[open]>summary::after{transform:rotate(180deg)}
+#view #sellgrid .grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+#view #sellgrid .pcard{background:#fff!important;color:#102b55!important;border:1.5px solid #e5eaf2!important;border-radius:18px!important;padding:10px 8px!important;gap:5px!important;min-height:0!important;box-shadow:0 4px 12px rgba(15,23,42,.08)!important;display:flex;flex-direction:column;align-items:center}
+#view #sellgrid .pcard:active{background:#f1f5f9!important}
+#view #sellgrid .pemoji{width:100%;aspect-ratio:1/1;height:auto;font-size:34px;display:grid;place-items:center;background:#f1f5f9;border-radius:13px;overflow:hidden}
+#view #sellgrid .pemoji img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:0!important}
+#view #sellgrid .pname{color:#102b55!important;font-size:13px!important;font-weight:800!important;margin-top:3px;max-height:2.5em}
+#view #sellgrid .pprice{color:#fff!important;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:999px;padding:3px 10px;font-size:12px!important;font-weight:900!important}
+#view #sellgrid .pstock{border-radius:999px!important;padding:3px 10px!important;font-size:11px!important;font-weight:900!important;background:#dcfce7;color:#15803d!important;animation:none!important}
+#view #sellgrid .pstock.low{background:#fef3c7;color:#b45309!important}
+#view #sellgrid .pstock.critical,#view #sellgrid .pstock.out{background:#fee2e2;color:#dc2626!important}
+#view .products-list .row,#view .products-list .row:nth-child(odd),#view .products-list .row:nth-child(even){background:#fff!important;color:#142b45!important;border:1.5px solid #e5eaf2!important;border-radius:16px!important;box-shadow:0 3px 10px rgba(15,23,42,.06)!important;margin-bottom:10px}
+#view .products-list .row .t,#view .products-list .row:nth-child(odd) .t{color:#102b55!important}
+#view .products-list .row .s,#view .products-list .row:nth-child(odd) .s,#view .products-list .row:nth-child(even) .s{color:#64748b!important}
+#view .products-list .row .product-sale-status.en-vente{color:#15803d!important}
+#view .products-list .row .product-sale-status.hors-vente{color:#ea580c!important}
+#view .products-list .row .arrow,#view .products-list .row:nth-child(odd) .arrow{color:#94a3b8!important}
+#view .products-list .row .ic,#view .products-list .row:nth-child(odd) .ic{background:#f1f5f9!important;color:#142b45!important}
 </style>
 </head>
 <body>
@@ -2356,18 +2393,34 @@ function hashStr(str){
 const pinHash=p=>hashStr('mm|'+p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole='owner';
-const MANAGER_BLOCKED=['withdrawadd','withdrawsave','withdrawdel','closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
-(function(){
-  const st=document.createElement('style');
-  st.textContent='body.role-manager button[data-act="'+MANAGER_BLOCKED.join('"],body.role-manager button[data-act="')+'"]{display:none!important}'
+const MANAGER_BLOCKED_BASE=['manageraccount','withdrawadd','withdrawsave','withdrawdel','closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
+const MANAGER_PERM_DEFAULTS={benefits:true,stats:true,credit:false,cancel:false};
+const MANAGER_PERM_ACTS={credit:['markcreditpaid','partialpay','debtorpayall','debtorpartial'],cancel:['deleteSaleItem','delsale','cancelsale']};
+function managerPerms(){ return Object.assign({},MANAGER_PERM_DEFAULTS,(db.settings&&db.settings.managerPerms)||{}); }
+function managerBlocked(){
+  const pm=managerPerms(), open=new Set();
+  Object.keys(MANAGER_PERM_ACTS).forEach(k=>{ if(pm[k]) MANAGER_PERM_ACTS[k].forEach(a=>open.add(a)); });
+  return MANAGER_BLOCKED_BASE.filter(a=>!open.has(a));
+}
+function refreshRoleCSS(){
+  let st=document.getElementById('role-css');
+  if(!st){ st=document.createElement('style'); st.id='role-css'; document.head.appendChild(st); }
+  const b=managerBlocked();
+  st.textContent='body.role-manager button[data-act="'+b.join('"],body.role-manager button[data-act="')+'"]{display:none!important}'
+    +'body.role-manager.mgr-nobenefit #tabbar [data-tab="benefit"],body.role-manager.mgr-nostats #tabbar [data-tab="stats"]{display:none!important}'
     +'#mgr-badge{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9500;background:#7c3aed;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}';
-  document.head.appendChild(st);
-})();
+}
+refreshRoleCSS();
 function isManager(){return appRole==='manager';}
 function applyRole(){
   document.body.classList.toggle('role-manager',isManager());
+  const pm=managerPerms();
+  document.body.classList.toggle('mgr-nobenefit',isManager()&&!pm.benefits);
+  document.body.classList.toggle('mgr-nostats',isManager()&&!pm.stats);
+  if(isManager()&&((currentTab==='benefit'&&!pm.benefits)||(currentTab==='stats'&&!pm.stats))) currentTab='sell';
+  refreshRoleCSS();
   let b=document.getElementById('mgr-badge');
-  if(isManager()){ if(!b){ b=document.createElement('div'); b.id='mgr-badge'; b.textContent='👤 Gérant'; document.body.appendChild(b); } }
+  if(isManager()){ if(!b){ b=document.createElement('div'); b.id='mgr-badge'; document.body.appendChild(b); } b.textContent='👤 Gérant'+(db.settings.managerName?' · '+db.settings.managerName:''); }
   else if(b) b.remove();
   try{ render(); }catch(e){}
 }
@@ -2575,23 +2628,51 @@ function editOwnerName(back){
     saveDB(); ov.remove(); toast('✅ Nom enregistré'); if(back) back();
   };
 }
+function openManagerAccount(back){
+  const has=!!db.settings.managerPinHash, pm=managerPerms();
+  const li=(t,c)=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13px;line-height:1.4;color:#142b45"><span style="flex:0 0 auto">${c}</span><span>${t}</span></div>`;
+  const tg=(id,t,sub)=>`<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #e2e8f0;cursor:pointer;color:#142b45;font-weight:400"><span style="font-size:13px;line-height:1.35"><b style="color:#142b45">${t}</b><br><span style="color:#64748b;font-size:12px">${sub}</span></span><input type="checkbox" id="${id}" ${pm[id.slice(3)]?'checked':''} style="width:22px;height:22px;flex:0 0 auto;accent-color:#15803d"></label>`;
+  const ov=openOverlay(`<div style="text-align:left">
+    <div style="font-size:18px;font-weight:900;color:#102b55">👤 Compte du gérant</div>
+    <div style="margin:8px 0 12px;padding:9px 11px;border-radius:12px;font-size:13px;font-weight:800;${has?'background:#dcfce7;color:#15803d':'background:#f1f5f9;color:#475569'}">${has?'✅ Compte actif'+(db.settings.managerName?' : '+esc(db.settings.managerName):''):'Aucun compte gérant pour le moment'}</div>
+    ${pinSet()?'':'<div style="margin-bottom:12px;padding:9px 11px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour utiliser un compte gérant, crée d’abord ton propre code PIN : c’est lui qui sépare ton accès de celui du gérant.</div>'}
+    <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#15803d;text-transform:uppercase;margin:4px 0">Ce qu’il peut faire</div>
+    ${li('Vendre : espèces, Wave, crédit, casier mixte','✅')}${li('Prendre les commandes en attente par table et les encaisser','✅')}${li('Voir les ventes, les reçus et le bilan du jour','✅')}${li('Voir les créanciers, les appeler ou leur envoyer le SMS de rappel','✅')}
+    <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#b45309;text-transform:uppercase;margin:14px 0 2px">À toi de choisir</div>
+    ${tg('mg-benefits','Voir les bénéfices','Rubrique Bénéfices visible')}${tg('mg-stats','Voir les statistiques','Rubrique Stats visible')}${tg('mg-credit','Encaisser les crédits','Règlement complet et acomptes')}${tg('mg-cancel','Annuler une vente','Supprimer une vente ou un produit d’une vente')}
+    <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#dc2626;text-transform:uppercase;margin:14px 0 4px">Ce qu’il ne peut jamais faire</div>
+    ${li('Créer ou modifier un produit, un prix ou le stock','🚫')}${li('Ajouter ou supprimer une dépense ou un prélèvement','🚫')}${li('Déclarer une perte','🚫')}${li('Créer ou clôturer une campagne, verser dans Ma Caisse','🚫')}${li('Changer les paramètres, les codes PIN, les sauvegardes, ou tout effacer','🚫')}
+    </div>
+    ${pinSet()?`<button type="button" id="mgr-set" style="width:100%;padding:13px;border-radius:12px;border:0;background:#15803d;color:#fff;font-weight:800;font-size:15px;margin-top:14px">${has?'🔑 Modifier le nom ou le code':'＋ Créer le compte gérant'}</button>`:`<button type="button" id="mgr-pin" style="width:100%;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px;margin-top:14px">🔒 Créer mon code PIN</button>`}
+    <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:8px">Fermer</button>`,back);
+  ['benefits','stats','credit','cancel'].forEach(k=>{
+    const c=ov.querySelector('#mg-'+k); if(!c) return;
+    c.onchange=()=>{ db.settings.managerPerms=Object.assign({},managerPerms(),{[k]:c.checked}); saveDB(); refreshRoleCSS(); toast(c.checked?'✅ Autorisé':'🚫 Désactivé'); };
+  });
+  const set=ov.querySelector('#mgr-set'); if(set) set.onclick=()=>{ ov.remove(); openManagerPin(()=>openManagerAccount(back)); };
+  const pn=ov.querySelector('#mgr-pin'); if(pn) pn.onclick=()=>{ ov.remove(); createPin(()=>openManagerAccount(back)); };
+}
+function managerAccountEntry(){ if(!pinSet()){ openManagerAccount(); return; } askPin(()=>openManagerAccount()); }
 function openManagerPin(back){
   const has=!!db.settings.managerPinHash;
-  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">👤 Code du gérant</div>
-    <div class="s" style="margin-bottom:12px;line-height:1.45">Avec ce code, le gérant peut <b>vendre</b> et <b>consulter</b> les ventes et les bénéfices, mais ne peut <b>rien modifier</b> (produits, ventes, dépenses, paramètres). 4 à 6 chiffres, différent du tien.</div>
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">${has?'🔑 Modifier le compte gérant':'👤 Créer le compte gérant'}</div>
+    <div class="s" style="margin-bottom:12px;line-height:1.45">Donne un nom au gérant et choisis son code : 4 à 6 chiffres, différent du tien.</div>
+    <input id="mgr-name" type="text" maxlength="30" autocomplete="off" placeholder="Nom du gérant (ex. Awa)" value="${esc(db.settings.managerName||'')}" style="${OV_INPUT};margin-bottom:10px">
+    <div>
     <input id="mpin1" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="${has?'Nouveau code du gérant':'Code du gérant'}" style="${OV_INPUT}">
     <input id="mpin2" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="Confirmer le code" style="${OV_INPUT};margin-top:8px">
+    </div>
     <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
     ${ovButtons('Enregistrer')}
-    ${has?'<button type="button" id="mpin-del" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:14px">Supprimer le code du gérant</button>':''}`,back);
+    ${has?'<button type="button" id="mpin-del" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:14px">Supprimer le compte gérant</button>':''}`,back);
   ov.querySelector('#credit-confirm-ok').onclick=()=>{
     const a=ov.querySelector('#mpin1').value, b=ov.querySelector('#mpin2').value;
     if(!/^\d{4,6}$/.test(a)) return ovError(ov,'Le code doit contenir 4 à 6 chiffres');
     if(a!==b) return ovError(ov,'Les deux codes sont différents');
     if(pinHash(a)===db.settings.pinHash) return ovError(ov,'Le code du gérant doit être différent du tien');
-    db.settings.managerPinHash=pinHash(a); saveDB(); ov.remove(); toast('✅ Code du gérant enregistré'); if(back) back();
+    db.settings.managerPinHash=pinHash(a); db.settings.managerName=(ov.querySelector('#mgr-name').value||'').trim().slice(0,30); saveDB(); ov.remove(); toast('✅ Compte gérant enregistré'); try{render();}catch(e){} if(back) back();
   };
-  const d=ov.querySelector('#mpin-del'); if(d) d.onclick=()=>{ delete db.settings.managerPinHash; saveDB(); ov.remove(); toast('Code du gérant supprimé'); if(back) back(); };
+  const d=ov.querySelector('#mpin-del'); if(d) d.onclick=()=>{ delete db.settings.managerPinHash; delete db.settings.managerName; saveDB(); ov.remove(); toast('Compte gérant supprimé'); try{render();}catch(e){} if(back) back(); };
 }
 function openPinMenu(){
   if(!pinSet()) return;
@@ -2604,7 +2685,7 @@ function openPinMenu(){
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:8px">Fermer</button>`);
   ov.querySelector('#pin-change').onclick=()=>{ov.remove();createPin(openPinMenu);};
   ov.querySelector('#pin-name-btn').onclick=()=>{ov.remove();editOwnerName(openPinMenu);};
-  ov.querySelector('#pin-mgr').onclick=()=>{ov.remove();openManagerPin(openPinMenu);};
+  ov.querySelector('#pin-mgr').onclick=()=>{ov.remove();openManagerAccount(openPinMenu);};
   ov.querySelector('#pin-rec').onclick=()=>{ov.remove(); const rec=newRecoveryCode(); saveDB(); showRecoveryCode(rec,openPinMenu);};
   ov.querySelector('#pin-remove').onclick=()=>{
     ov.remove();
@@ -2681,8 +2762,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.20';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261223b'; /* identifiant technique de la version */
+const APP_VERSION = '3.26';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261224b'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -2797,16 +2878,18 @@ function renderHistory(){
     </details>`;
   };
   const G=['#dcfce7','#15803d'], Y=['#fef3c7','#b45309'], S=['#e2e8f0','#475569'];
-  const boxes=[];
-  if(active) boxes.push(campBox(active,saleLabel(active),active.status==='active'?'EN COURS':'TERMINÉE',active.status==='active'?G:S,{total:true}));
-  queuedList.forEach((c,qi)=>boxes.push(campBox(c,'Vente N'+campaignNum(c),'EN COURS · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',G,{})));
-  const old = numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse();
-  old.forEach(c=>boxes.push(campBox(c,saleLabel(c),'TERMINÉE',S,{})));
+  const ongoing=[], done=[];
+  if(active && active.status==='active') ongoing.push(campBox(active,saleLabel(active),'EN COURS',G,{total:true}));
+  else if(active) done.push(campBox(active,saleLabel(active),'TERMINÉE',S,{total:true}));
+  queuedList.forEach(c=>ongoing.push(campBox(c,'Vente N'+campaignNum(c),'EN COURS · '+fmtCrates(campaignCrates(c))+'/'+campaignCratesTarget()+' casiers',G,{})));
+  numbered.filter(c=>!active || String(c.id)!==String(active.id)).reverse().forEach(c=>done.push(campBox(c,saleLabel(c),'TERMINÉE',S,{})));
+  const doneOpen=!!boxOpen['vx-done'];
+  const doneHTML=done.length?`<details id="vx-done" class="vx-done" ${doneOpen?'open':''}><summary><span>✅ Ventes terminées <b>(${done.length})</b></span><span class="vx-chev">⌄</span></summary><div class="vx-done-body">${done.join('')}</div></details>`:'';
 
   const openList = (db.campaigns||[]).filter(c=>c.status==='active'||c.status==='queued').sort((a,b)=>{ if(a.status!==b.status) return a.status==='active'?-1:1; return new Date(a.createdAt||0)-new Date(b.createdAt||0); });
   const prodRows = c => campaignStockLines(c,'remaining').filter(x=>x.p && x.p.forSale!==false).map(x=>{
     const p=x.p, stock=Math.max(0,Number(x.q)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
-    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><span class="vx-dot ${cls}" aria-label="${stock} bouteilles restantes">${stock}</span><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><div class="vx-pn">${esc(p.name)}</div><div class="vx-pp">${money(p.price)}</div></div></div>`;
+    return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><span class="vx-dot ${cls}" aria-label="${stock} bouteilles restantes">${stock}</span><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><span class="vx-pn">${esc(p.name)}</span></div><span class="vx-pp">${money(p.price)}</span></div>`;
   }).join('');
   const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h">En vente · Campagne ${campaignNum(c)}</div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
 
@@ -2821,14 +2904,18 @@ function renderHistory(){
     ${pendingOrdersHTML()}
     ${pendingCreditsHTML()}
     <section id="vx">
-      <div class="vx-tiles ${openList.length>=2?'vx-tiles2':''}">
+      <div class="vx-tiles">
         ${tile("Aujourd'hui",money(todayCash),todaySales.length+' vente'+(todaySales.length>1?'s':''),'#15803d')}
-        ${openList.length?openList.map(c=>tile(saleLabel(c),money(campaignCollectedRevenue(c)),'en cours','#102b55')).join(''):tile(active?saleLabel(active):'Campagne',active?money(campaignCollectedRevenue(active)):'—','encaissé','#102b55')}
         ${tile('Crédit dû',money(pendAll),pendingDebtorCount()+' client'+(pendingDebtorCount()>1?'s':''),pendAll>0?'#c2410c':'#64748b')}
+      </div>
+      <div class="vx-tiles" style="margin-top:12px">
+        ${openList.length?openList.map(c=>tile(saleLabel(c),money(campaignCollectedRevenue(c)),'en cours','#102b55')).join(''):tile(active?saleLabel(active):'Campagne',active?money(campaignCollectedRevenue(active)):'—','encaissé','#102b55')}
       </div>
       ${productsHTML}
       <div class="vx-h">📚 Historique des ventes</div>
-      ${boxes.join('')||'<div class="vx-empty">Aucune vente enregistrée.</div>'}
+      ${ongoing.join('')}
+      ${doneHTML}
+      ${(!ongoing.length&&!done.length)?'<div class="vx-empty">Aucune vente enregistrée.</div>':''}
     </section>`;
 }
 
@@ -3020,11 +3107,10 @@ function benDashboardHTML(){
       ${tile('Crédit en attente', money(pend), debtors.length + ' client' + (debtors.length>1?'s':'') + ' débiteur' + (debtors.length>1?'s':''), '#b45309')}
       ${tile('Dépenses', money(st.expenses), st.exps.length + ' charge' + (st.exps.length>1?'s':'') + ' enregistrée' + (st.exps.length>1?'s':''), '#dc2626')}
     </div>
-    <div class="two" style="margin-top:20px"><button type="button" class="btn primary" data-act="expenseadd">＋ Ajouter une dépense</button><button type="button" class="btn" data-act="benpdf" style="background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod==='day'?'jour':benPeriod==='week'?'7 jours':'mois'}</button></div><button type="button" class="btn" data-act="withdrawadd" style="margin-top:10px;width:100%;padding:13px;font-weight:800">🔁 Prélèvement pour ravitaillement</button>
+    <div class="two" style="margin-top:20px"><button type="button" class="btn primary" data-act="expenseadd" style="white-space:nowrap">＋ Dépense</button><button type="button" class="btn" data-act="benpdf" style="white-space:nowrap;background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod==='day'?'jour':benPeriod==='week'?'7 jours':'mois'}</button></div>
 
     ${benSection('ben-sec-exp','💸 Dépenses',st.exps.length?money(st.expenses):'Aucune',benExpensesHTML(r, st))}
-    ${benSection('ben-sec-wd','🔁 Prélèvements',wdSum(r),withdrawalsBoxHTML(r))}
-    ${benSection('ben-sec-loss','📉 Pertes',lossSum(r),lossesBoxHTML(r))}
+    ${benSection('ben-sec-mov','🔁 Prélèvements et pertes',(wdSum(r)==='Aucun'&&lossSum(r)==='Aucune'?'<span style="white-space:nowrap">Aucun mouvement</span>':[wdSum(r)!=='Aucun'?'<span style="white-space:nowrap">Prélèvements '+wdSum(r)+'</span>':'',lossSum(r)!=='Aucune'?'<span style="white-space:nowrap">Pertes '+lossSum(r)+'</span>':''].join('')),withdrawalsBoxHTML(r)+'<div style="height:12px"></div>'+lossesBoxHTML(r))}
 
     `;
 }
@@ -3046,11 +3132,11 @@ function lossTitle(l){
 function lossesBoxHTML(r){
   const list=lossesList().filter(l=>inRange(l.date,r)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
   const tot=list.reduce((n,l)=>n+lossValue(l),0), bt=list.reduce((n,l)=>n+lossBottles(l),0);
-  const rows=list.map(l=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div data-act="lossview" data-id="${esc(l.id)}" style="min-width:0;cursor:pointer;flex:1"><div style="font-weight:800;color:#142b45;overflow-wrap:anywhere">${lossTitle(l)} <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fee2e2;color:#b91c1c">${esc(l.reason||'Autre')}</span></div><div style="font-size:12px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(l.date))} · ${esc(new Date(l.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}${lossCampaignLabel(l)?' · '+esc(lossCampaignLabel(l)):''}${l.note?' · '+esc(l.note):''} · voir le détail</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#dc2626">${money(lossValue(l))}</b><button type="button" data-act="lossdel" data-id="${esc(l.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
+  const rows=list.map(l=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div data-act="lossview" data-id="${esc(l.id)}" style="min-width:0;cursor:pointer;flex:1"><div style="font-weight:800;font-size:14px;color:#142b45;overflow-wrap:anywhere">${lossTitle(l)} <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fee2e2;color:#b91c1c">${esc(l.reason||'Autre')}</span></div><div style="font-size:11px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(l.date))}${lossCampaignLabel(l)?' · '+esc(lossCampaignLabel(l)):''}${l.note?' · '+esc(l.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#dc2626;font-size:14px;white-space:nowrap">${money(lossValue(l))}</b><button type="button" data-act="lossdel" data-id="${esc(l.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
   return `<div style="background:#fff;border:1.5px solid #fecaca;border-radius:14px;padding:12px">
-    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px">📉 Pertes</div><div style="font-weight:900;color:#dc2626;font-size:14px">${list.length?bt+' bouteille'+(bt>1?'s':'')+' · '+money(tot):'Aucune'}</div></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px;white-space:nowrap">📉 Pertes</div><div style="font-weight:900;color:#dc2626;font-size:14px;white-space:nowrap;text-align:right">${list.length?bt+' bouteille'+(bt>1?'s':'')+' · '+money(tot):'Aucune'}</div></div>
     ${rows}
-    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Montants au prix de vente. Une perte sort du stock. Elle est déjà prise en compte dans le bénéfice (bouteilles non vendues), donc elle n'est pas déduite une deuxième fois.</div>
+    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Valeur au prix de vente. Déjà comptée dans le bénéfice.</div>
     <button type="button" class="btn" data-act="lossadd" style="margin-top:10px;width:100%;padding:12px;font-weight:800">＋ Déclarer une perte</button>
   </div>`;
 }
@@ -3770,11 +3856,11 @@ function withdrawalCampaignLabel(id){ const c=(db.campaigns||[]).find(x=>String(
 function withdrawalsBoxHTML(r){
   const list=withdrawalsList().filter(w=>inRange(w.date,r)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
   const tot=list.reduce((n,w)=>n+(Number(w.amount)||0),0);
-  const rows=list.map(w=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div style="min-width:0"><div style="font-weight:800;color:#142b45;overflow-wrap:anywhere">${esc(withdrawalCampaignLabel(w.fromCampaignId))} → stock ${esc(withdrawalCampaignLabel(w.toCampaignId))}</div><div style="font-size:12px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(w.date))}${w.note?' · '+esc(w.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#b45309">${money(w.amount)}</b><button type="button" data-act="withdrawdel" data-id="${esc(w.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
+  const rows=list.map(w=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eef0f4"><div style="min-width:0"><div style="font-weight:800;font-size:14px;color:#142b45;overflow-wrap:anywhere">${esc(withdrawalCampaignLabel(w.fromCampaignId))} → ${esc(withdrawalCampaignLabel(w.toCampaignId))}</div><div style="font-size:11px;color:#64748b;font-weight:700;overflow-wrap:anywhere">${esc(dayLabelFR(w.date))}${w.note?' · '+esc(w.note):''}</div></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><b style="color:#b45309;font-size:14px;white-space:nowrap">${money(w.amount)}</b><button type="button" data-act="withdrawdel" data-id="${esc(w.id)}" aria-label="Supprimer" style="border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:900">✕</button></div></div>`).join('');
   return `<div style="background:#fff;border:1.5px solid #fde68a;border-radius:14px;padding:12px">
-    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px">🔁 Prélèvements</div><div style="font-weight:900;color:#b45309;font-size:14px">${list.length?money(tot):'Aucun'}</div></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:900;color:#142b45;font-size:15px;white-space:nowrap">🔁 Prélèvements</div><div style="font-weight:900;color:#b45309;font-size:14px;white-space:nowrap">${list.length?money(tot):'Aucun'}</div></div>
     ${rows}
-    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Argent pris dans la caisse d'une campagne pour acheter le stock suivant. Ce n'est pas une dépense : VT, VS et bénéfices ne changent pas.</div>
+    <div style="font-size:11px;color:#64748b;margin-top:8px;font-weight:700">Pas une dépense : VT, VS et bénéfices ne changent pas.</div>
     <button type="button" class="btn" data-act="withdrawadd" style="margin-top:10px;width:100%;padding:12px;font-weight:800">＋ Prélèvement pour ravitaillement</button>
   </div>`;
 }
@@ -3955,12 +4041,12 @@ function openCampaignCardHTML(c){
   const vt=campaignRevenue(c), vs=Number(c.stockValue)||0, pr=vt-vs;
   const rem=campaignStockLines(c,'remaining'), lq=campaignLossQty(c), lv=campaignLossValue(c);
   const exhausted=rem.length===0;
-  const badge=act?['EN COURS','#dcfce7','#15803d']:(exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN ATTENTE','#fef3c7','#b45309']);
+  const badge=act?['EN COURS','#dcfce7','#15803d']:(exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN COURS','#dcfce7','#15803d']);
   const tile=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l}${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
   const line=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef0f4;font-size:13px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right;overflow-wrap:anywhere">${v}</b></div>`;
-  return `<div style="background:#fff;border:2px solid ${act?'#bbf7d0':'#fde68a'};border-radius:16px;padding:12px;margin-top:10px">
+  return `<div style="background:#fff;border:2px solid ${act||!exhausted?'#bbf7d0':'#fde68a'};border-radius:18px;padding:14px;margin-top:14px;box-shadow:0 3px 10px rgba(15,23,42,.06)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <b style="font-size:16px;color:#102b55">${act?'🟢':'🟡'} Campagne ${n}</b>
+      <b style="font-size:16px;color:#102b55">${act||!exhausted?'🟢':'🟡'} Campagne ${n}</b>
       <span style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px;background:${badge[1]};color:${badge[2]}">${badge[0]}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px">${tile('VT','Vente totale',vt)}${tile('VS','Valeur stock',vs)}${tile('B','Bénéfice',pr,pr>=0?'#16a34a':'#ef4444')}</div>
@@ -3968,14 +4054,14 @@ function openCampaignCardHTML(c){
       ${line('Date de début',new Date(c.startedAt||c.createdAt||Date.now()).toLocaleDateString('fr-FR'))}
       ${line('Produits disponibles',rem.length?rem.map(x=>esc(x.name)+' <span style="color:#15803d">'+x.q+'</span>').join('<br>'):'Stock épuisé')}
       ${line('Pertes',lq>0?lq+' bouteille'+(lq>1?'s':'')+' · '+money(lv):'Aucune',lq>0?'#dc2626':'')}
-      ${campaignCashRowsHTML(c)}
+      ${(()=>{const r=campaignCashRowsHTML(c);return r?`<details id="cash-${esc(c.id)}" class="fold-s" ${boxOpen['cash-'+c.id]?'open':''}><summary>💵 Détails de caisse</summary>${r}</details>`:'';})()}
     </div>
   </div>`;
 }
 function closeButtonsHTML(){
   const list=closableCampaigns().slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   if(!list.length) return '';
-  const btn=(c)=>`<button type="button" class="btn close-camp" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>${c.status==='active'?'en cours':'suivante'}</small></button>`;
+  const btn=(c)=>`<button type="button" class="btn close-camp" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>en cours</small></button>`;
   if(list.length===1) return `<div style="margin-top:12px">${btn(list[0])}</div>`;
   if(list.length===2) return `<div class="two" style="margin-top:12px">${btn(list[0])}${btn(list[1])}</div>`;
   return `<div class="two" style="margin-top:12px">${btn(list[0])}<button type="button" class="btn close-camp" data-act="closecampaign">🏁 Clôturer…<small>choisir (${list.length} campagnes)</small></button></div>`;
@@ -3986,7 +4072,7 @@ function campaignsSectionHTML(fallback){
   return `<div class="sec-title" style="margin-top:16px">Campagnes</div>${open.map(openCampaignCardHTML).join('')}${closeButtonsHTML()}`;
 }
 function benSection(id,title,summaryRight,inner){
-  return `<details id="${id}" ${boxOpen[id]?'open':''} style="margin-top:12px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:0 12px"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;font-weight:900;font-size:15px;color:#102b55;list-style:none"><span>${title}</span><span style="font-size:13px;font-weight:800;color:#64748b;text-align:right">${summaryRight} ⌄</span></summary><div style="padding-bottom:12px">${inner}</div></details>`;
+  return `<details id="${id}" ${boxOpen[id]?'open':''} style="margin-top:12px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:0 12px"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;list-style:none"><div style="min-width:0"><div style="font-weight:900;font-size:15px;color:#102b55;white-space:nowrap">${title}</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:13px;font-weight:800;color:#64748b">${summaryRight}</div></div><span style="font-size:16px;color:#64748b;flex:none">⌄</span></summary><div style="padding-bottom:12px">${inner}</div></details>`;
 }
 function renderBenefit(){
   refreshDerived();
@@ -4041,7 +4127,6 @@ function renderBenefit(){
   const history=campaigns.filter(c=>c.status==='closed'&&(!active||c.id!==active.id));
   const r=periodRange(benPeriod);
   return `<div class="hdr"><h1>Bénéfices</h1></div>
-    <div class="sub">Suivi financier, rentabilité, dépenses et bénéfices conservés</div>
     <div class="two" style="margin-top:12px"><button class="btn ma-caisse" data-act="openbenefitbox">💰 Ma Caisse</button><button class="btn primary" data-act="newcampaign">＋ Créer une campagne</button></div>
     ${campaignsSectionHTML(current)}
     ${benDashboardHTML()}
@@ -4087,17 +4172,14 @@ function renderStats(){
 
   return `
     <div class="hdr"><h1>Statistiques</h1></div>
-    <div class="sub">Vue d'ensemble de votre activité</div>
 
     <div class="stats">
       <div class="stat"><div class="lbl">Aujourd'hui</div><div class="val blue" data-count-to="${today}" data-count-suffix=" FCFA">${money(today)}</div><div class="s">${todayCount} vente${todayCount>1?'s':''}</div></div>
-      <div class="stat"><div class="lbl">7 derniers jours</div><div class="val" data-count-to="${week}" data-count-suffix=" FCFA">${money(week)}</div></div>
       <div class="stat"><div class="lbl">Ce mois</div><div class="val green" data-count-to="${month}" data-count-suffix=" FCFA">${money(month)}</div></div>
-      <div class="stat"><div class="lbl">Total général</div><div class="val" data-count-to="${all}" data-count-suffix=" FCFA">${money(all)}</div></div>
     </div>
 
-    <div class="sec-title">Évolution des ventes par mois</div>
-    <div class="list" style="padding:14px">
+    <details id="st-chart" class="fold" ${boxOpen['st-chart']?'open':''}><summary>📈 Évolution des ventes par mois</summary>
+    <div class="list" style="padding:14px;margin-top:4px;box-shadow:none;border:0">
       <div class="s" style="margin-bottom:8px">Mois le plus prolifique : <b style="color:#059669">${peakMonth.label} · ${money(peakMonth.value)}</b></div>
       <svg viewBox="0 0 320 150" role="img" aria-label="Courbe des ventes mensuelles" style="display:block;width:100%;height:auto;overflow:visible">
         <line x1="12" y1="116" x2="308" y2="116" stroke="#cbd5e1" stroke-width="1"/>
@@ -4106,6 +4188,7 @@ function renderStats(){
         ${monthly.map((m,i)=>`<text x="${padX+i*(chartW-2*padX)/11}" y="139" font-size="8" text-anchor="middle" fill="#64748b">${m.label}</text>`).join('')}
       </svg>
     </div>
+    </details>
 
     ${top.length ? `
       <div class="sec-title">Meilleures ventes</div>
@@ -4144,12 +4227,10 @@ function renderStats(){
         <div class="grow"><div class="t" style="color:#fff">Valeur totale</div><div class="s" style="color:#d2deef">Stock en cours + stock hors vente</div></div>
         <div class="badge" style="background:#dbeafe;color:#102b55">${money(totalStockValue)}</div>
       </div>
-      <div style="padding:0 14px 14px">
-        <button class="btn danger full" data-act="resetstock" style="margin-top:4px">↺ Réinitialiser le stock (tout à 0)</button>
-      </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin-top:18px">
+    <details id="st-reg" class="fold" style="margin-top:22px" ${(boxOpen['st-reg']||window.mmNewVer)?'open':''}><summary>⚙️ Réglages, sauvegarde et mise à jour</summary>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin-top:10px">
       <div class="list" style="margin-top:0;padding:12px;display:flex;flex-direction:column"><div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;letter-spacing:.4px;text-align:center;color:#102b55;margin:2px 0 12px">Sauvegarde</div>
         <div style="flex:1;display:flex;flex-direction:column;gap:8px">
           <button class="btn full" data-act="export" style="margin:0;flex:1;min-height:58px;padding:8px 6px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;background:#059669;border-color:#059669;color:#fff">💾 Sauvegarder dans un fichier</button>
@@ -4168,9 +4249,16 @@ function renderStats(){
     </div>
     <div class="list" style="margin-top:12px;padding:12px">
       <div class="s" style="text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
-      <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin-top:8px;${window.mmNewVer?'background:#15803d;color:#fff':''}">${window.mmNewVer?'⬇️ Actualiser vers v'+esc(window.mmNewVer):'🔄 Rechercher une mise à jour'}</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+        <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin:0;min-height:58px;padding:8px 6px;font-size:13px;line-height:1.25;${window.mmNewVer?'background:#15803d;color:#fff':''}">${window.mmNewVer?'⬇️ Actualiser vers v'+esc(window.mmNewVer):'🔄 Rechercher une mise à jour'}</button>
+        <button class="btn full" data-act="manageraccount" style="margin:0;min-height:58px;padding:8px 6px;font-size:13px;line-height:1.25;background:#7c3aed;border-color:#7c3aed;color:#fff">👤 Compte gérant${db.settings.managerPinHash?' ✓':''}</button>
+      </div>
       <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px"></div>
     </div>
+    <div class="list" style="margin-top:12px;padding:12px"><div class="s" style="text-align:center;font-weight:700;margin-bottom:8px">Zone sensible</div>
+      <button class="btn danger full" data-act="resetstock" style="margin:0">↺ Réinitialiser le stock (tout à 0)</button>
+    </div>
+    </details>
     <div style="height:20px"></div>
   `;
 }
@@ -5121,7 +5209,7 @@ document.addEventListener('click', e => {
   if(el){
     const act = el.dataset.act;
     const id = el.dataset.id;
-    if(isManager() && MANAGER_BLOCKED.includes(act)){ toast('🔒 Réservé à l’administrateur'); return; }
+    if(isManager() && managerBlocked().includes(act)){ toast('🔒 Réservé à l’administrateur'); return; }
     switch(act){
       case 'close': {
         const isProd=document.querySelector('#modal .modalbody h2')?.textContent==='Modifier le produit';
@@ -5206,6 +5294,7 @@ document.addEventListener('click', e => {
       case 'debtorpayall': confirmDebtorPayAll(id); break;
       case 'debtorpartial': openDebtorPartial(id); break;
       case 'pinsettings':  pinSettings(); break;
+      case 'manageraccount': managerAccountEntry(); break;
       case 'pasteimport':  openPasteImport(); break;
       case 'restoreauto':  restoreAuto(id); break;
       case 'autobackups':  openAutoBackups(); break;
