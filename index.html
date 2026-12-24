@@ -1828,17 +1828,22 @@ function debtorOpenSales(key){
   return (db.sales||[]).filter(s=>creditRemaining(s)>0 && debtorKey(s.debtorName)===key)
     .slice().sort((a,b)=>new Date(a.date||a.createdAt||0)-new Date(b.date||b.createdAt||0));
 }
-function applyDebtorPayment(key,amount){
+function applyDebtorPayment(key,amount,method){
   let left=Math.round(Number(amount)||0); const now=new Date().toISOString(); let n=0;
   debtorOpenSales(key).forEach(s=>{
     if(left<=0) return;
     const rem=creditRemaining(s), pay=Math.min(rem,left); if(pay<=0) return;
-    s.payments=s.payments||[]; s.payments.push({amount:pay,date:now});
+    s.payments=s.payments||[]; s.payments.push({amount:pay,date:now,method:method||'Espèces'});
     if(pay>=rem){ s.creditPaid=true; s.creditPaidAt=now; n++; }
     left-=pay;
   });
   saveDB(); render(); refreshDebtorWindowIfOpen();
   return n;
+}
+function bindPayMode(ov){
+  let m='Espèces'; const bs=ov.querySelectorAll('#pay-mode [data-m]');
+  bs.forEach(b=>b.onclick=()=>{ m=b.dataset.m; bs.forEach(x=>{const on=x.dataset.m===m; x.style.borderColor=on?'#15803d':'#cbd5e1'; x.style.background=on?'#f0fdf4':'#fff'; x.style.color=on?'#15803d':'#64748b';}); });
+  return ()=>m;
 }
 function confirmDebtorPayAll(key){
   const list=debtorOpenSales(key); if(!list.length) return;
@@ -1850,20 +1855,24 @@ function confirmDebtorPayAll(key){
       <button type="button" id="cc-wave" aria-label="Scanner pour payer par Wave" style="flex:0 0 auto;height:44px;padding:0 6px 0 12px;border-radius:999px;border:2px solid #08a9e6;background:#fff;display:flex;align-items:center;gap:8px;color:#087fbd;font-weight:900;font-size:14px"><span>Scanner</span><img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:32px;height:32px;border-radius:50%;object-fit:cover"></button>
     </div>
     <div id="cc-wave-box" style="display:none;margin-top:8px">${waveCheckoutHTML(total,true)}</div>
+    <div id="pay-mode" style="display:flex;gap:8px;margin-top:12px"><button type="button" data-m="Espèces" style="flex:1;padding:10px;border-radius:10px;border:2px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:900">💵 Espèces</button><button type="button" data-m="Wave" style="flex:1;padding:10px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;color:#64748b;font-weight:900">📱 Wave</button></div>
     ${ovButtons('OK')}`);
+  const getMode=bindPayMode(ov);
   const wb=ov.querySelector('#cc-wave'), box=ov.querySelector('#cc-wave-box');
   wb.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'block':'none'; wb.style.background=open?'#e0f6ff':'#fff'; };
-  ov.querySelector('#credit-confirm-ok').onclick=()=>{ ov.remove(); applyDebtorPayment(key,total); toast('✓ Toutes les factures de '+name+' sont réglées'); };
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{ ov.remove(); applyDebtorPayment(key,total,getMode()); toast('✓ Toutes les factures de '+name+' sont réglées'); };
 }
 function openDebtorPartial(key){
   const list=debtorOpenSales(key); if(!list.length) return;
   const total=list.reduce((n,x)=>n+creditRemaining(x),0);
   const name=(list[0].debtorName||'').trim()||'Client sans nom';
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Acompte reçu</div>
-    <div style="font-size:14px;margin-bottom:12px"><b>${esc(name)}</b><br>${list.length} factures · Reste dû : <b style="color:#b45309">${money(total)}</b><div class="s" style="margin-top:4px">Réparti sur les factures les plus anciennes d’abord</div></div>
+    <div style="font-size:14px;margin-bottom:12px"><b>${esc(name)}</b><br>${list.length} facture${list.length>1?'s':''} · Reste dû : <b style="color:#b45309">${money(total)}</b><div class="s" style="margin-top:4px">Réparti sur les factures les plus anciennes d’abord</div></div>
     <input id="part-amount" type="text" data-money="1" inputmode="numeric" placeholder="Montant reçu" style="${OV_INPUT}">
+    <div id="pay-mode" style="display:flex;gap:8px;margin-top:12px"><button type="button" data-m="Espèces" style="flex:1;padding:10px;border-radius:10px;border:2px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:900">💵 Espèces</button><button type="button" data-m="Wave" style="flex:1;padding:10px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;color:#64748b;font-weight:900">📱 Wave</button></div>
     <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
     ${ovButtons('Enregistrer')}`);
+  const getMode=bindPayMode(ov);
   const inp=ov.querySelector('#part-amount');
   inp.addEventListener('input',()=>{
     const v=Math.round(parseMoney(inp.value)); const e=ov.querySelector('#ov-err');
@@ -1874,7 +1883,7 @@ function openDebtorPartial(key){
     const v=Math.round(parseMoney(inp.value));
     if(v<=0) return ovError(ov,'Saisis le montant reçu');
     if(v>total) return ovError(ov,'Montant supérieur au reste dû');
-    ov.remove(); applyDebtorPayment(key,v); toast('✓ Acompte de '+money(v)+' enregistré'+(v<total?' · reste '+money(total-v):''));
+    ov.remove(); applyDebtorPayment(key,v,getMode()); toast('✓ Acompte de '+money(v)+' enregistré'+(v<total?' · reste '+money(total-v):''));
   };
 }
 /* ---------- Numéro de téléphone du créancier + rappel par SMS ---------- */
@@ -1903,12 +1912,49 @@ function openDebtorPhone(key){
   ov.querySelector('#credit-confirm-ok').onclick=go;
   inp.addEventListener('keydown',e=>{if(e.key==='Enter') go();});
 }
+
+/* ---------- Date promise + retard d'un créancier ---------- */
+function debtorDue(key){ db.debtorDue=db.debtorDue||{}; return db.debtorDue[key]||''; }
+function dueDays(key){
+  const d=debtorDue(key); if(!d) return null;
+  const a=new Date(localDay(new Date().toISOString())+'T00:00:00'), b=new Date(d+'T00:00:00');
+  return Math.round((a-b)/86400000);
+}
+function dueShort(d){ const x=new Date(d+'T00:00:00'); return x.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'}); }
+function dueBadgeHTML(key){
+  const n=dueDays(key); if(n===null) return '';
+  const st='display:inline-block;padding:3px 8px;border-radius:8px;font-size:11px;font-weight:900;white-space:nowrap';
+  if(n>0) return `<span style="${st};background:#fee2e2;color:#b91c1c">⚠️ Retard ${n} j</span>`;
+  if(n===0) return `<span style="${st};background:#fef3c7;color:#92400e">📅 Promis aujourd’hui</span>`;
+  return `<span style="${st};background:#e0f2fe;color:#075985">📅 Promis ${esc(dueShort(debtorDue(key)))}</span>`;
+}
+function openDebtorDue(key){
+  const name=((db.sales||[]).find(x=>x.payment==='Crédit'&&debtorKey(x.debtorName)===key)||{}).debtorName||'';
+  const plus=n=>{const d=new Date(); d.setDate(d.getDate()+n); return localDay(d.toISOString());};
+  const chip=(l,v)=>`<button type="button" data-due="${v}" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:13px">${l}</button>`;
+  const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">Date promise de ${esc(name)}</div>
+    <div class="s" style="margin-bottom:10px">Il a dit qu’il paiera quand ?</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip('Demain',plus(1))}${chip('+3 jours',plus(3))}${chip('+7 jours',plus(7))}${chip('+15 jours',plus(15))}</div>
+    <input id="due-date" type="date" style="${OV_INPUT}">
+    <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
+    ${ovButtons('Enregistrer')}
+    <button type="button" id="due-clear" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #fecaca;background:#fff;color:#b91c1c;font-weight:800;font-size:13px">Effacer la date</button>`);
+  const inp=ov.querySelector('#due-date'); inp.value=debtorDue(key);
+  ov.querySelectorAll('[data-due]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.due;});
+  ov.querySelector('#credit-confirm-ok').onclick=()=>{
+    if(!inp.value) return ovError(ov,'Choisis une date');
+    db.debtorDue=db.debtorDue||{}; db.debtorDue[key]=inp.value; saveDB(); ov.remove(); render(); refreshDebtorWindowIfOpen(); toast('✓ Date promise enregistrée');
+  };
+  ov.querySelector('#due-clear').onclick=()=>{ if(db.debtorDue) delete db.debtorDue[key]; saveDB(); ov.remove(); render(); refreshDebtorWindowIfOpen(); toast('Date effacée'); };
+}
 function debtorReminderText(key){
   const list=(db.sales||[]).filter(x=>x.payment==='Crédit'&&creditRemaining(x)>0&&debtorKey(x.debtorName)===key);
   const total=list.reduce((n,x)=>n+creditRemaining(x),0);
   const name=((list[0]||{}).debtorName||'').trim();
   const shop=(db.settings&&db.settings.shopName)||'notre boutique';
-  return 'Bonjour'+(name?' '+name:'')+', petit rappel : il vous reste '+money(total)+' à régler chez '+shop+'. Paiement par Wave : '+WAVE_PAYMENT_URL+' Merci !';
+  const n=dueDays(key); let when='';
+  if(n!==null){ when = n>0 ? ' (échéance dépassée de '+n+' jour'+(n>1?'s':'')+')' : (n===0 ? ' (échéance aujourd’hui)' : ' (promis pour le '+dueShort(debtorDue(key))+')'); }
+  return 'Bonjour'+(name?' '+name:'')+', petit rappel : il vous reste '+money(total)+' à régler chez '+shop+when+'. Paiement par Wave : '+WAVE_PAYMENT_URL+' Merci !';
 }
 function sendDebtorSMS(key){
   const ph=debtorPhone(key); if(!ph){ openDebtorPhone(key); return; }
@@ -2010,6 +2056,9 @@ function debtorWindowHTML(key){
     </div>`;
   }).join('');
   const line=(l,v,c)=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;color:#92400e"><span>${l}</span><strong style="color:${c||'#9a5700'}">${v}</strong></div>`;
+  const pays=[]; all.forEach(x=>(x.payments||[]).forEach(q=>pays.push(q)));
+  pays.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  const payHist=pays.length?`<div style="margin-top:14px;font-size:13px;font-weight:900;color:#142b45">Paiements reçus</div>`+pays.map(q=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 2px;border-bottom:1px solid #eef0f4;font-size:13px;font-weight:700;color:#475569"><span style="min-width:0">${esc(dayLabelFR(q.date))} · ${q.method==='Wave'?'📱 Wave':'💵 Espèces'}</span><b style="color:#15803d;white-space:nowrap">+ ${money(q.amount)}</b></div>`).join(''):'';
   return `<div class="sheet-h"><h2>Facture de ${esc(name)}</h2><button data-act="close">✕</button></div>
     <div style="display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d">
       ${line('Total des achats',money(bought))}
@@ -2017,11 +2066,13 @@ function debtorWindowHTML(key){
       <div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:900;color:#9a5700;border-top:1px dashed #fcd34d;padding-top:6px;margin-top:2px"><span>Reste à payer</span><strong>${money(total)}</strong></div>
     </div>
     ${(()=>{const ph=debtorPhone(key); const b=(act,l,bg,fg)=>`<button type="button" data-act="${act}" data-id="${esc(key)}" style="flex:0 1 auto;padding:6px 12px;font-size:12px;font-weight:800;border-radius:9px;border:1px solid ${fg};background:${bg};color:${fg};white-space:nowrap">${l}</button>`;
+      const dueB=debtorDue(key)?dueBadgeHTML(key):'';
       return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">${ph
         ? b('debtorsms','💬 Rappeler par SMS','#2563eb','#fff')+b('debtorcall','📞 Appeler','#fff','#2563eb')+b('debtorphone','✏️ '+esc(ph),'#fff','#64748b')
-        : b('debtorphone','📱 Ajouter son numéro','#fff','#2563eb')}</div>`;})()}
+        : b('debtorphone','📱 Ajouter son numéro','#fff','#2563eb')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">${b('debtordue','📅 '+(debtorDue(key)?'Changer la date':'Date promise'),'#fff','#b45309')}${dueB}</div>`;})()}
     <button type="button" data-act="addorder" data-id="${esc(key)}" style="width:100%;margin-top:10px;padding:11px;border-radius:12px;border:2px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:900;font-size:14px">＋ Ajouter une commande</button>
-    <div style="margin-top:12px;font-size:13px;font-weight:900;color:#142b45">Historique des commandes</div>${inv}`;
+    <div style="margin-top:12px;font-size:13px;font-weight:900;color:#142b45">Historique des commandes</div>${inv}${payHist}`;
 }
 /* « + Ajouter une commande » : ouvre la vente à crédit déjà au nom du créancier */
 let creditOrderFor='';
@@ -2158,6 +2209,7 @@ function pendingCreditsHTML(){
   const sb=(act,id,label,bg,fg,br)=>`<button type="button" data-act="${act}" data-id="${esc(id)}" style="padding:6px 9px;font-size:11px;font-weight:800;border-radius:10px;border:1px solid ${br||bg};background:${bg};color:${fg};white-space:nowrap">${label}</button>`;
   const byDebtor={}; const order=[];
   list.forEach(s=>{ const k=debtorKey(s.debtorName); if(!byDebtor[k]){ byDebtor[k]={key:k,name:(s.debtorName||'').trim()||'Client sans nom',sales:[]}; order.push(byDebtor[k]); } byDebtor[k].sales.push(s); });
+  order.sort((a,b)=>{ const x=dueDays(a.key), y=dueDays(b.key); const rx=x!==null&&x>0?x:-1e9, ry=y!==null&&y>0?y:-1e9; return ry-rx; });
   const rows=order.map(g=>{
     const gTotal=g.sales.reduce((n,x)=>n+creditRemaining(x),0);
     const sub=g.sales.length>1?'':esc(dayLabelFR(g.sales[0].date||g.sales[0].createdAt));
@@ -2165,7 +2217,7 @@ function pendingCreditsHTML(){
       <div data-act="debtoropen" data-id="${esc(g.key)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;cursor:pointer;padding:8px 10px;border:1px solid #f6d69b;border-left:5px solid #f59e0b;border-radius:10px;background:#fff">
         <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
           <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-weight:900;color:#142b45;font-size:16px;line-height:1.25;overflow-wrap:anywhere;min-width:0">${esc(g.name)}</span><button type="button" data-act="editdebtorgroup" data-id="${esc(g.sales[0].id)}" aria-label="Modifier le nom" title="Modifier le nom" style="flex:0 0 auto;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:14px;line-height:1;border-radius:8px;border:1px solid #94a3b8;background:#fff">✏️</button></div>
-          ${sub?`<div style="font-size:12px;font-weight:700;color:#64748b">${sub}</div>`:''}
+          ${sub||debtorDue(g.key)?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#64748b">${sub?'<span>'+sub+'</span>':''}${dueBadgeHTML(g.key)}</div>`:''}
         </div>
         <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px"><span style="padding:5px 9px;border-radius:8px;background:#fff0cf;color:#9a5700;font-size:13px;font-weight:900;white-space:nowrap">À régler : ${money(gTotal)}</span><span aria-hidden="true" style="font-size:20px;color:#b45309;line-height:1">›</span></div>
       </div>
@@ -2762,8 +2814,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.26';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261224b'; /* identifiant technique de la version */
+const APP_VERSION = '3.27';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261224c'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -5262,6 +5314,7 @@ document.addEventListener('click', e => {
       case 'debtorsms':    sendDebtorSMS(id); break;
       case 'debtorcall':   callDebtor(id); break;
       case 'debtorphone':  openDebtorPhone(id); break;
+      case 'debtordue':    openDebtorDue(id); break;
       case 'inc':          changeQty(id, +1); break;
       case 'dec':          changeQty(id, -1); break;
       case 'removeitem':   delete cart[id]; openCart(); updateSellDynamic(); break;
