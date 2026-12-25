@@ -1255,27 +1255,61 @@ function campaignNetProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0
 /* La clôture d'une campagne est décidée uniquement par l'utilisateur (bouton « Clôturer cette campagne »). */
 function updateCampaignCompletion(){ return; }
 /* Ravitaillement pendant qu'une campagne a encore des bouteilles : le nouveau stock forme la campagne suivante (« queued ») */
-function restockAllocate(p){
-  if(!p||p.forSale===false) return false;
-  const c=activeCampaign();
-  let toQueue=false;
-  if(c){ toQueue=(c.openingStock||[]).some(x=>{const q=db.products.find(z=>z.id===x.productId);return q&&Number(q.stock)>0&&campaignRemaining(c,x.productId)>0;}); }
-  else if(queuedCampaigns().length){ toQueue=true; }
-  if(!toQueue) return false;
-  const alloc=openCampaigns().reduce((n,x)=>n+campaignRemaining(x,p.id),0);
-  const add=(Number(p.stock)||0)-alloc-reservedLeft(p);
-  if(add<=0) return false;
-  /* les approvisionnements s'accumulent dans la campagne en attente qui n'a pas encore ses 7 casiers */
-  let q=queuedCampaigns().find(x=>campaignCrates(x)<campaignCratesTarget());
-  if(!q){ q={id:uid(),name:'Campagne '+((db.campaigns||[]).length+1),createdAt:new Date().toISOString(),closedAt:null,status:'queued',stockValue:0,openingStock:[]}; db.campaigns.push(q); }
+/* Ravitaillement : l'utilisateur choisit la campagne qui reçoit les bouteilles (en cours, prochaine, ou une nouvelle) */
+let restockPick=null;
+function restockApply(p,add,cid){
   const per=Math.max(1,Number(p.perCrate)||12), cost=Number(p.cost)||0;
-  let e=q.openingStock.find(x=>String(x.productId)===String(p.id));
-  if(!e){ e={productId:p.id,quantity:0,cost,perCrate:per}; q.openingStock.push(e); }
-  e.quantity+=add; e.cost=cost; e.perCrate=per;
-  q.stockValue=(Number(q.stockValue)||0)+cost*add/per;
-  noteRestock(q.id,cost*add/per);
+  db.campaigns=Array.isArray(db.campaigns)?db.campaigns:[];
+  let c=cid==='new'?null:db.campaigns.find(x=>String(x.id)===String(cid)&&x.status!=='closed');
+  if(!c){ c={id:uid(),name:'Campagne '+(db.campaigns.length+1),createdAt:new Date().toISOString(),closedAt:null,status:'queued',stockValue:0,openingStock:[]}; db.campaigns.push(c); }
+  c.openingStock=Array.isArray(c.openingStock)?c.openingStock:[];
+  let e=c.openingStock.find(x=>String(x.productId)===String(p.id));
+  if(!e){ e={productId:p.id,quantity:0,cost,perCrate:per}; c.openingStock.push(e); }
+  e.quantity=(Number(e.quantity)||0)+add; e.cost=cost; e.perCrate=per;
+  const val=cost*add/per;
+  c.stockValue=(Number(c.stockValue)||0)+val;
+  if(c.status==='active') c.extraStockValue=(Number(c.extraStockValue)||0)+val;
+  noteRestock(c.id,val);
+  restockPick={cid:c.id,at:Date.now()};
   const started=activateQueuedIfReady(false);
   if(started) setTimeout(()=>toast('🟢 '+(started.name||'Campagne')+' démarrée : '+campaignCratesTarget()+' casiers atteints'),800);
+  return c;
+}
+function restockCampaignTitle(c){
+  const n=campaignNum(c), sold=(c.openingStock||[]).some(e=>campaignSoldQty(c,e.productId)>0);
+  const st=c.status==='active'?'en cours':(sold?'en cours':'prochaine');
+  return {label:(n===1?'Vente initiale':'Vente N'+n),st};
+}
+function restockAllocate(p){
+  if(!p||p.forSale===false) return false;
+  const open=openCampaigns();
+  if(!open.length) return false;
+  const alloc=open.reduce((n,x)=>n+campaignRemaining(x,p.id),0);
+  const add=Math.round((Number(p.stock)||0)-alloc-reservedLeft(p));
+  if(add<=0) return false;
+  const per=Math.max(1,Number(p.perCrate)||12);
+  /* choix déjà fait il y a moins de 30 s (plusieurs casiers ajoutés de suite) : même campagne, sans redemander */
+  if(restockPick && Date.now()-restockPick.at<30000){
+    const c=open.find(x=>String(x.id)===String(restockPick.cid));
+    if(c){ restockApply(p,add,c.id); saveDB(); render(); toast('✅ +'+add+' '+p.name+' → '+restockCampaignTitle(c).label); return true; }
+  }
+  const crates=add/per, cr=(Math.round(crates*10)/10).toString().replace('.',',');
+  const last=restockPick&&open.find(x=>String(x.id)===String(restockPick.cid));
+  const sorted=open.slice().sort((a,b)=>campaignNum(a)-campaignNum(b));
+  const btn=(cid,title,sub,hl)=>`<button type="button" data-rc="${cid}" style="width:100%;text-align:left;padding:12px 13px;margin-top:8px;border-radius:12px;border:2px solid ${hl?'#15803d':'#e5eaf2'};background:${hl?'#f0fdf4':'#fff'};color:#102b55"><b style="display:block;font-size:15px">${title}</b><span style="font-size:12px;font-weight:700;color:#64748b">${sub}</span></button>`;
+  const defId=(last||sorted.find(x=>x.status==='queued')||sorted[0]).id;
+  const ov=openOverlay(`<div style="text-align:left">
+    <div style="font-size:17px;font-weight:900;color:#102b55">📦 Où ajouter ce ravitaillement ?</div>
+    <div style="margin:8px 0 2px;padding:10px 12px;border-radius:12px;background:#f1f5f9;font-size:14px;font-weight:800;color:#102b55">+${add} ${esc(p.name)} <span style="color:#64748b;font-weight:700">· ${cr} casier${crates>1?'s':''}</span></div>
+    ${sorted.map(c=>{const t=restockCampaignTitle(c);const left=campaignRemaining(c,p.id);return btn(c.id,'➕ '+t.label+' <span style="font-size:12px;font-weight:800;color:'+(t.st==='en cours'?'#15803d':'#b45309')+'">· '+t.st+'</span>',esc(p.name)+' : '+left+' en stock · '+fmtCrates(campaignCrates(c))+' casiers au total',String(c.id)===String(defId));}).join('')}
+    ${btn('new','🆕 Nouvelle campagne','Ces bouteilles démarrent une campagne séparée',false)}
+    <div style="margin-top:10px;font-size:11px;font-weight:700;color:#94a3b8;line-height:1.4">Si tu ajoutes d’autres casiers dans les 30 secondes qui suivent, ils iront au même endroit.</div>
+  </div>`);
+  ov.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{
+    const cid=b.dataset.rc; ov.remove();
+    const c=restockApply(p,add,cid); saveDB(); render();
+    toast('✅ +'+add+' '+p.name+' → '+(c?restockCampaignTitle(c).label:''));
+  });
   return true;
 }
 /* Dès qu'une campagne est terminée, son bénéfice NET (VT − VS − dépenses) est chargé automatiquement dans Ma Caisse (une seule fois par campagne). */
@@ -2559,7 +2593,7 @@ function renderTopbar(){
   if(!t){ t=document.createElement('div'); t.id='topbar'; const v=document.getElementById('view'); v.parentNode.insertBefore(t,v); }
   const nm=(appUser&&appUser.name)||ROLE_LABEL[appRole]||'';
   const rc={owner:'#15803d',manager:'#7c3aed',cashier:'#b45309',guest:'#64748b'}[appRole]||'#15803d';
-  t.innerHTML=`<button type="button" data-act="account" aria-label="Mon compte"><span class="av" style="background:${rc}">👤</span><span class="nm">${esc(nm.length>14?nm.slice(0,13)+'…':nm)}</span><span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole]||'')}</span></button>`;
+  t.innerHTML=`<button type="button" data-act="account" aria-label="Mon compte"><span class="av" style="background:${rc}">👤</span><span class="nm">${esc(nm.length>14?nm.slice(0,13)+'…':nm)}</span>${nm===(ROLE_LABEL[appRole]||'')?'':`<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole]||'')}</span>`}</button>`;
 }
 function roleBadge(r){
   const m={owner:['#dcfce7','#15803d'],admin:['#dcfce7','#15803d'],manager:['#ede9fe','#6d28d9'],cashier:['#ffedd5','#b45309']}[r]||['#e2e8f0','#475569'];
@@ -2972,8 +3006,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.31';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261225d'; /* identifiant technique de la version */
+const APP_VERSION = '3.32';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261225e'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
