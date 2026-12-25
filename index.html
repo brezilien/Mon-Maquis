@@ -1261,6 +1261,68 @@ function campaignNetProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0
 function updateCampaignCompletion(){ return; }
 /* Ravitaillement pendant qu'une campagne a encore des bouteilles : le nouveau stock forme la campagne suivante (« queued ») */
 /* Ravitaillement : l'utilisateur choisit la campagne qui reçoit les bouteilles (en cours, prochaine, ou une nouvelle) */
+
+/* ---------- Bouton RAVITAILLER : ajouter des casiers à une campagne quand on veut ---------- */
+function openRestock(cid){
+  const open=openCampaigns().slice().sort((a,b)=>campaignNum(a)-campaignNum(b));
+  const prods=(db.products||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr'));
+  if(!prods.length){ toast('Crée d’abord un produit'); return; }
+  const first=open.find(x=>String(x.id)===String(cid))||(restockPick&&open.find(x=>String(x.id)===String(restockPick.cid)))||open.find(x=>x.status==='queued')||open[0];
+  let target=first?first.id:'new'; const qty={};
+  const chip=(id,label,sub)=>`<button type="button" data-t="${id}" style="flex:none;text-align:left;padding:8px 12px;border-radius:12px;border:2px solid #cbd5e1;background:#fff;color:#475569"><b style="display:block;font-size:13px;white-space:nowrap">${label}</b><span style="font-size:11px;font-weight:700;white-space:nowrap">${sub}</span></button>`;
+  const chips=open.map(c=>{const t=restockCampaignTitle(c);return chip(c.id,t.label,t.st);}).join('')+chip('new','🆕 Nouvelle','campagne');
+  const row=p=>{
+    const per=Math.max(1,parseInt(p.perCrate,10)||12), cost=Number(p.cost)||0;
+    return `<div data-p="${esc(p.id)}" style="display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid #eef0f4">
+      <div style="min-width:0;flex:1"><div style="font-weight:900;font-size:14px;color:#102b55;overflow-wrap:anywhere">${esc(p.name)}</div><div style="font-size:11px;font-weight:700;color:#64748b">${per} par casier · achat ${money(cost)}/casier · en stock : ${Math.max(0,Number(p.stock)||0)}${p.forSale===false?' · hors vente':''}</div></div>
+      <div style="display:flex;align-items:center;gap:6px;flex:none">
+        <button type="button" data-d="-1" style="width:34px;height:34px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-size:20px;font-weight:900;color:#475569">−</button>
+        <b class="q" style="min-width:26px;text-align:center;font-size:18px;color:#102b55">0</b>
+        <button type="button" data-d="1" style="width:34px;height:34px;border-radius:10px;border:0;background:#15803d;font-size:20px;font-weight:900;color:#fff">+</button>
+      </div></div>`;
+  };
+  const ov=openOverlay(`<div style="text-align:left">
+    <div style="font-size:18px;font-weight:900;color:#102b55">📦 Ravitailler</div>
+    <div style="font-size:12px;font-weight:700;color:#64748b;margin:2px 0 10px">Choisis la campagne, puis le nombre de casiers à ajouter pour chaque produit.</div>
+    <div id="rs-chips" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:8px">${chips}</div>
+    <div style="max-height:46vh;overflow-y:auto;margin-top:4px">${prods.map(row).join('')}</div>
+    <div id="rs-sum" style="margin-top:10px;padding:11px 12px;border-radius:12px;background:#f1f5f9;font-size:13px;font-weight:800;color:#102b55;line-height:1.45"></div>
+    <div id="ov-err" style="min-height:16px;font-size:12px;font-weight:700;color:#dc2626;margin-top:4px"></div>
+    <button type="button" id="rs-go" style="width:100%;padding:14px;border-radius:12px;border:0;background:#15803d;color:#fff;font-weight:900;font-size:15px">Ajouter</button>
+    <button type="button" id="credit-confirm-no" style="width:100%;padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:14px;margin-top:8px">Annuler</button>
+  </div>`);
+  const camp=()=>open.find(x=>String(x.id)===String(target));
+  const label=()=>target==='new'?'une nouvelle campagne':restockCampaignTitle(camp()).label;
+  const paint=()=>{
+    ov.querySelectorAll('#rs-chips [data-t]').forEach(b=>{const on=String(b.dataset.t)===String(target);b.style.borderColor=on?'#15803d':'#cbd5e1';b.style.background=on?'#f0fdf4':'#fff';b.style.color=on?'#15803d':'#475569';});
+    let crates=0,bottles=0,coût=0;
+    prods.forEach(p=>{const n=qty[p.id]||0;const per=Math.max(1,parseInt(p.perCrate,10)||12);crates+=n;bottles+=n*per;coût+=n*(Number(p.cost)||0);
+      const r=ov.querySelector('[data-p="'+CSS.escape(String(p.id))+'"] .q'); if(r){r.textContent=n; r.style.color=n>0?'#15803d':'#102b55';}});
+    const sum=ov.querySelector('#rs-sum');
+    sum.innerHTML=crates?`Total : <span style="color:#15803d">${(Math.round(crates*10)/10).toString().replace('.',',')} casier${crates>1?'s':''}</span> · ${bottles} bouteilles<br><span style="color:#64748b;font-weight:700">Coût d’achat : ${money(coût)}</span>`:'<span style="color:#64748b;font-weight:700">Aucun casier choisi pour le moment.</span>';
+    const go=ov.querySelector('#rs-go'); go.disabled=!crates; go.style.opacity=crates?'1':'.45'; go.textContent=crates?'Ajouter à '+(target==='new'?'une nouvelle campagne':label()):'Ajouter';
+  };
+  ov.querySelectorAll('#rs-chips [data-t]').forEach(b=>b.onclick=()=>{target=b.dataset.t;paint();});
+  ov.querySelectorAll('[data-p] [data-d]').forEach(b=>b.onclick=()=>{const id=b.closest('[data-p]').dataset.p;qty[id]=Math.max(0,Math.min(99,(qty[id]||0)+Number(b.dataset.d)));paint();});
+  ov.querySelector('#rs-go').onclick=()=>{
+    const todo=prods.filter(p=>(qty[p.id]||0)>0); if(!todo.length) return;
+    let cidNow=target, lines=[];
+    todo.forEach(p=>{
+      const n=qty[p.id], per=Math.max(1,parseInt(p.perCrate,10)||12), cost=Math.max(0,Number(p.cost)||0), add=n*per;
+      const before=Math.max(0,Number(p.stock)||0);
+      const exhaustedNow=before===0&&originalProductBottleCount(p)>0;
+      const previousTotal=exhaustedNow?0:Math.max(before,originalProductBottleCount(p));
+      const prevCost=Math.max(0,Number(p.totalCost)||(cost*previousTotal/per));
+      p.stock=before+add; p.totalBottles=Math.max(p.stock,previousTotal+add);
+      p.totalSale=(Number(p.price)||0)*p.totalBottles; p.totalCost=prevCost+cost*n;
+      const c=restockApply(p,add,cidNow); cidNow=c.id;   /* les produits suivants vont dans la même campagne (même une nouvelle) */
+      lines.push('+'+add+' '+p.name);
+    });
+    saveDB(); ov.remove(); render();
+    toast('✅ '+lines.join(' · ')+' → '+restockCampaignTitle(db.campaigns.find(x=>String(x.id)===String(cidNow))).label);
+  };
+  paint();
+}
 let restockPick=null;
 function restockApply(p,add,cid){
   const per=Math.max(1,Number(p.perCrate)||12), cost=Number(p.cost)||0;
@@ -1779,7 +1841,7 @@ function renderProducts(){
   return `
     <div class="hdr">
       <h1>Produits</h1>
-      <button class="btn primary sm" data-act="newproduct">+ Ajouter</button>
+      <div style="display:flex;gap:8px"><button class="btn sm" data-act="openrestock" style="background:#15803d;color:#fff;border:0">📦 Ravitailler</button><button class="btn primary sm" data-act="newproduct">+ Ajouter</button></div>
     </div>
     <div class="sub">${db.products.length} produit${db.products.length > 1 ? 's' : ''} au catalogue</div>
     <div style="position:relative;margin:12px 0 14px">
@@ -2540,7 +2602,7 @@ function hashStr(str){
 const pinHash=p=>hashStr('mm|'+p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole='owner';
-const MANAGER_BLOCKED_BASE=['manageraccount','withdrawadd','withdrawsave','withdrawdel','closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
+const MANAGER_BLOCKED_BASE=['manageraccount','openrestock','withdrawadd','withdrawsave','withdrawdel','closecampaignid','closecampaign','confirmclosecampaign','releaseleftover','startqueued','lossadd','losssave','lossdel','newproduct','editproduct','saveproduct','addcrate','removecrate','clearproductimage','toggleproduct','delproduct','removefromcurrentsale','deleteSaleItem','delsale','cancelsale','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','debtorphone','expenseadd','expensesave','expensedel','cashclose','savecashclose','openbenefitbox','savecampaignbenefit','newcampaign','pinsettings','pasteimport','restoreauto','autobackups','savesettings','settings','export','import','reset','resetstock','pendingcancel'];
 const MANAGER_PERM_DEFAULTS={benefits:true,stats:true,credit:false,cancel:false};
 const MANAGER_PERM_ACTS={credit:['markcreditpaid','partialpay','debtorpayall','debtorpartial'],cancel:['deleteSaleItem','delsale','cancelsale']};
 function managerPerms(){ return Object.assign({},MANAGER_PERM_DEFAULTS,(db.settings&&db.settings.managerPerms)||{}); }
@@ -3011,8 +3073,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.33';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261225f'; /* identifiant technique de la version */
+const APP_VERSION = '3.34';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261225g'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3150,7 +3212,7 @@ function renderHistory(){
     const p=x.p, stock=Math.max(0,Number(x.q)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
     return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><span class="vx-dot ${cls}" aria-label="${stock} bouteilles restantes">${stock}</span><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><span class="vx-pn">${esc(p.name)}</span></div><span class="vx-pp">${money(p.price)}</span></div>`;
   }).join('');
-  const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h" style="display:flex;align-items:center;justify-content:space-between;gap:8px">En vente · Campagne ${campaignNum(c)}<button type="button" data-act="soldreport" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:12px;white-space:nowrap">📊 Bilan</button></div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
+  const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h" style="display:flex;align-items:center;justify-content:space-between;gap:8px">En vente · Campagne ${campaignNum(c)}<span style="display:flex;gap:6px"><button type="button" data-act="openrestock" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-weight:900;font-size:12px;white-space:nowrap">📦 Ravitailler</button><button type="button" data-act="soldreport" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:12px;white-space:nowrap">📊 Bilan</button></span></div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
 
   const todayKey=localDay(new Date().toISOString());
   const todaySales=(db.sales||[]).filter(s=>localDay(s.date||s.createdAt||'')===todayKey);
@@ -5567,6 +5629,7 @@ document.addEventListener('click', e => {
         saveDB(); render(); break;
       case 'delsale':      if(frozenSaleGuard(id)) break; deleteSale(id); break;
       case 'soldreport':   openSoldReport(id); break;
+      case 'openrestock':  openRestock(id); break;
       case 'account':      openAccount(); break;
       case 'checkupdate':  if(window.mmCheckUpdate) mmCheckUpdate(true); else toast('Mise à jour automatique : disponible depuis le lien web'); break;
       case 'cancelsale':   if(frozenSaleGuard(id)) break; cancelSale(id); break;
