@@ -6,13 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Mon Maquis">
+<meta name="apple-mobile-web-app-title" content="Boissons">
 <meta name="theme-color" content="#102b55">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="description" content="Mon Maquis — gestion locale des ventes, stocks, campagnes, crédits et bénéfices.">
-<meta name="color-scheme" content="dark">
-<title>Mon Maquis — Gestion commerciale</title>
+<title>Gestion Boissons — Administrateur</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -937,58 +935,6 @@ input,select,textarea{font-size:16px!important}
 .photo-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#eef2ff;color:#1d4ed8;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px}
 .close-one{display:flex;justify-content:center;margin-top:14px}.close-one .btn.close-camp{width:auto;min-width:200px;max-width:240px;padding:10px 18px;font-size:14px}
 #vx .vx-hrow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;line-height:1}#vx .vx-ht{flex:1 1 auto;min-width:0;white-space:nowrap;letter-spacing:.2px;line-height:1}#vx .vx-hb{display:flex;flex:0 0 auto;gap:5px;align-items:center}#vx .vx-hb button{line-height:1;display:inline-flex;align-items:center;height:30px;box-sizing:border-box;padding:0 10px!important}@media(max-width:375px){#vx .vx-pre{display:none}}@media(max-width:360px){#vx .vx-ht{font-size:11px}#vx .vx-hb button{padding:0 8px!important;font-size:11px!important}}
-
-
-/* =========================================================
-   MON MAQUIS — MODERNISATION VISUELLE CONSOLIDÉE
-   Palette : bleu nuit / orange / vert validation.
-   ========================================================= */
-:root{color-scheme:dark;--mm-bg:#07182d;--mm-surface:#102b4b;--mm-surface-2:#15375d;--mm-line:#294968;--mm-text:#edf4ff;--mm-muted:#a9bfd8;--mm-orange:#f97316;--mm-green:#059669;--mm-red:#ef4444}
-html,body{background:var(--mm-bg)!important;color:var(--mm-text)!important;min-height:100%;}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif!important;line-height:1.45;}
-#view{max-width:760px!important;padding:10px 14px calc(104px + env(safe-area-inset-bottom))!important;color:var(--mm-text)!important;}
-#topbar{max-width:760px!important;padding-left:14px!important;padding-right:14px!important;}
-#topbar button{background:var(--mm-surface)!important;border:1px solid var(--mm-line)!important;color:var(--mm-text)!important;box-shadow:0 5px 18px rgba(0,0,0,.18)!important;}
-.hdr{background:linear-gradient(115deg,#f97316,#ea580c)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:17px!important;box-shadow:0 8px 24px rgba(249,115,22,.18)!important;padding:13px 14px!important;}
-.hdr h1{font-size:clamp(20px,5vw,26px)!important;letter-spacing:-.55px!important;}
-.sub,.s,.pay-grp{color:var(--mm-muted)!important;}
-#tabbar{background:rgba(10,34,60,.97)!important;border-top:1px solid #294968!important;box-shadow:0 -8px 28px rgba(0,0,0,.28)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding-bottom:env(safe-area-inset-bottom)!important;}
-#tabbar button{color:#a9bfd8!important;font-weight:750!important;min-height:58px!important;}
-#tabbar button.active{color:#fff!important;background:rgba(249,115,22,.16)!important;}
-#tabbar button.active .ti{filter:drop-shadow(0 2px 5px rgba(249,115,22,.45));}
-.search,input:not([type="checkbox"]):not([type="radio"]),select,textarea{accent-color:var(--mm-orange);}
-.search{background:#153452!important;color:#f3f7ff!important;border:1px solid #315473!important;border-radius:13px!important;}
-.search::placeholder{color:#9bb2ca!important;}
-#view .stat,#view .stats>div,#view .summary-cell,#view .stock-value-list,#view .sale-history-card,#view .old-campaign-card,#view .old-sales-group,#view .new-sale-panel,#view .products-list .row,#view .sale-item,#view .list>div{border-color:var(--mm-line)!important;}
-#view .stat,#view .summary-cell,#view .sale-history-card,#view .old-campaign-card,#view .old-sales-group,#view .new-sale-panel{background:linear-gradient(145deg,#102b4b,#0c2340)!important;color:var(--mm-text)!important;box-shadow:0 5px 16px rgba(0,0,0,.16)!important;}
-#view .products-list .row{background:#102b4b!important;color:var(--mm-text)!important;border-radius:13px!important;margin:7px 0!important;padding:10px!important;}
-#view .products-list .row .nm,#view .products-list .row .pname,#view .products-list .row .val{color:var(--mm-text)!important;}
-#view .products-list .row .s,#view .products-list .row .sub{color:var(--mm-muted)!important;}
-#view .empty{background:#102b4b!important;color:var(--mm-muted)!important;border:1px dashed #42617f!important;border-radius:14px!important;padding:18px!important;}
-#view .btn{border-radius:12px!important;font-weight:800!important;transition:transform .14s ease,filter .14s ease,box-shadow .14s ease;}
-#view .btn.primary,#view button.primary{background:linear-gradient(135deg,#f97316,#ea580c)!important;color:#fff!important;border:0!important;box-shadow:0 5px 14px rgba(249,115,22,.2)!important;}
-#view .btn.emerald,#view .btn.green,#view button[data-act*="confirm"],#view button[data-act*="validate"]{border-radius:12px!important;}
-#view button:focus-visible,#tabbar button:focus-visible,#topbar button:focus-visible{outline:3px solid #fdba74!important;outline-offset:2px!important;}
-#view button:active,#tabbar button:active{transform:scale(.985);}
-#modal .backdrop,.backdrop{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);}
-#modal .modalbody,.modalbody{border:1px solid var(--mm-line)!important;border-radius:20px!important;box-shadow:0 22px 65px rgba(0,0,0,.42)!important;}
-#toast{border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 12px 30px rgba(0,0,0,.35)!important;}
-@media(max-width:390px){#view{padding-left:11px!important;padding-right:11px!important}.hdr{padding:11px!important}.hdr h1{font-size:20px!important}#tabbar button{font-size:10px!important}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-
-
-/* Harmonisation des composants de suivi (campagnes, ventes, crédits et indicateurs). */
-#view .vx-sale,#view .vx-camp,#view .vx-tile,#view .vx-done,#view .vx-credit,#view .vx-prod,#view .vx-items,#view .vx-camp-body,#view .vx-sale-top,#view .vx-crow,#view .vx-hrow,#view .vx-item,#view .vx-empty{
-  border-color:#294968!important;
-}
-#view .vx-sale,#view .vx-camp,#view .vx-tile,#view .vx-done,#view .vx-prod,#view .vx-items,#view .vx-camp-body{
-  background:linear-gradient(145deg,#102b4b,#0b213c)!important;color:#edf4ff!important;
-}
-#view .vx-h,#view .vx-ht,#view .vx-sub,#view .vx-time,#view .vx-ts,#view .vx-pn,#view .vx-stk,#view .vx-pp,#view .vx-tv{color:#b5c9df!important;}
-#view .vx-cbtn{min-height:42px!important;border-radius:11px!important;font-weight:850!important;}
-#view .stock-value-list,#view .stats{color:#edf4ff!important;}
-#view .stat{border-radius:15px!important;}
-
 </style>
 </head>
 <body>
@@ -1043,20 +989,23 @@ function loadDB(){
     if(raw){
       hadLocal = true;
       const d = JSON.parse(raw);
-      if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Base locale invalide');
-      d.settings = d.settings || {shopName:'Mon Maquis', currency:'FCFA'};
-      for(const k of ['products','sales','campaigns','cycles','expenses','losses','pendingOrders','withdrawals','retainedBenefits','audit','auditLog']){
-        if(!Array.isArray(d[k])) d[k]=[];
-      }
+      d.settings = d.settings || {shopName:'Ma Boutique', currency:'FCFA'};
+      d.products = d.products || [];
+      d.sales = d.sales || [];
       return d;
     }
   }catch(e){ console.warn('Lecture impossible', e); }
-  // Installation vide : ne jamais inventer de ventes ou de stock de démonstration.
-  // La récupération IndexedDB existante est ensuite tentée avant toute utilisation.
+  // Données de démonstration au premier lancement
   return {
-    settings:{ shopName:'Mon Maquis', currency:'FCFA' },
-    products:[], sales:[], campaigns:[], cycles:[], expenses:[], losses:[],
-    pendingOrders:[], withdrawals:[], retainedBenefits:[], audit:[], auditLog:[]
+    settings:{ shopName:'Ma Boutique', currency:'FCFA' },
+    products:[
+      {id:uid(), name:'Coca-Cola 33cl', emoji:'🥤', price:500, cost:300, stock:24},
+      {id:uid(), name:'Bière 65cl',     emoji:'🍺', price:1000, cost:650, stock:18},
+      {id:uid(), name:'Eau minérale',   emoji:'💧', price:300, cost:150, stock:40},
+      {id:uid(), name:'Jus d\'orange',  emoji:'🍊', price:700, cost:450, stock:12},
+      {id:uid(), name:'Red Bull',       emoji:'⚡', price:1500, cost:1000, stock:8}
+    ],
+    sales:[]
   };
 }
 function stockValueForProducts(products){
@@ -1284,12 +1233,6 @@ function reservedLeft(p){
   return Math.min(r,Math.max(0,Number(p.stock)||0));
 }
 function sellStock(p){ return Math.max(0,(Number(p.stock)||0)-reservedLeft(p)); }
-/* Quantité autorisée à la vente : uniquement le stock restant de la campagne active,
-   après réservation des commandes déjà en attente de paiement. Les campagnes queued restent intactes. */
-function activeCampaignSellStock(p){
-  const c=activeCampaign(); if(!c||!p) return 0;
-  return Math.max(0,campaignRemaining(c,p.id)-campaignPendingQty(c,p.id));
-}
 function lossItemUnitPrice(l,i){
   if(Number(i.price)>0) return Number(i.price);
   if(l.beer&&(l.beer.allocation||[]).some(a=>String(a.productId)===String(i.productId))) return Number(l.beer.unitPrice)||0;
@@ -1301,30 +1244,19 @@ function campaignLosses(c){ return (db.losses||[]).filter(l=>(l.items||[]).some(
 function campaignLossQty(c){ return (db.losses||[]).reduce((n,l)=>n+(l.items||[]).filter(i=>String(i.campaignId||'')===String(c.id)).reduce((m,i)=>m+(Number(i.qty)||0),0),0); }
 function campaignLossValue(c){ return (db.losses||[]).reduce((n,l)=>n+(l.items||[]).filter(i=>String(i.campaignId||'')===String(c.id)).reduce((m,i)=>m+(Number(i.qty)||0)*lossItemUnitPrice(l,i),0),0); }
 function allocateSaleItems(items,withQueued){
-  /* Les pertes historiques peuvent encore être réparties comme avant via withQueued.
-     Une vente ou commande, elle, ne peut utiliser que la campagne active. */
-  const active=activeCampaign();
-  const open=withQueued?openCampaigns():(active?[active]:[]);
-  const used={}; const out=[];
-  if(!open.length){
-    if(!withQueued) throw new Error('Aucune campagne active pour attribuer cette vente');
-    return items;
-  }
-  for(const it of items){
+  const open=openCampaigns(); const used={}; const out=[];
+  if(!open.length) return items;
+  items.forEach(it=>{
     let left=Number(it.qty)||0;
     for(const c of open){
       if(left<=0) break;
       const k=c.id+'|'+it.productId;
-      const pending=withQueued?campaignPendingQty(c,it.productId):campaignPendingQty(c,it.productId);
-      const avail=Math.max(0,campaignRemaining(c,it.productId)-pending-(used[k]||0));
+      const avail=Math.max(0,campaignRemaining(c,it.productId)-(used[k]||0));
       const take=Math.min(avail,left);
       if(take>0){ used[k]=(used[k]||0)+take; left-=take; out.push({...it,qty:take,campaignId:c.id}); }
     }
-    if(left>0){
-      if(!withQueued) throw new Error('Stock insuffisant dans la campagne active pour '+(it.name||'ce produit'));
-      const last=open[0]; out.push({...it,qty:left,campaignId:last.id});
-    }
-  }
+    if(left>0){ const last=open[0]; out.push({...it,qty:left,campaignId:last.id}); }
+  });
   return out;
 }
 function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.campaignId||'')===String(c.id)).reduce((n,e)=>n+(Number(e.amount)||0),0);}
@@ -1608,7 +1540,7 @@ function addToCart(id){
 function openQuickSale(id){
   const p = db.products.find(x => x.id === id);
   if(!p) return;
-  if(activeCampaignSellStock(p) <= 0){ toast('Stock épuisé dans la campagne en cours'); return; }
+  if(sellStock(p) <= 0){ toast('Stock épuisé'); return; }
   quickSaleId = id;
   quickSaleQty = 1;
   quickPayMethod = creditOrderFor ? 'Crédit' : (tableOrderFor ? 'Attente' : 'Espèces'); pendTable = tableOrderFor || '';
@@ -1625,12 +1557,12 @@ function renderQuickSale(){
     <div class="sheet-h"><h2>Vendre : ${esc(p.name)}</h2><button data-act="close" aria-label="Fermer">✕</button></div>
     <div style="text-align:center;padding:8px 0 18px">
       <div style="font-size:38px">${p.image ? `<img src="${p.image}" alt="${esc(p.name)}" style="width:72px;height:72px;object-fit:contain">` : '🥤'}</div>
-      <div class="s" style="margin-top:6px">Prix unitaire : ${money(p.price)} · Stock : ${activeCampaignSellStock(p)}</div>
+      <div class="s" style="margin-top:6px">Prix unitaire : ${money(p.price)} · Stock : ${sellStock(p)}</div>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:10px 0 18px">
       <button class="btn" data-act="quickminus" style="font-size:22px;width:48px;height:48px;padding:0" ${quickSaleQty <= 1 ? 'disabled' : ''}>−</button>
       <div style="text-align:center;min-width:65px"><div style="font-size:26px;font-weight:800">${quickSaleQty}</div><div class="s">Quantité</div></div>
-      <button class="btn" data-act="quickplus" style="font-size:22px;width:48px;height:48px;padding:0" ${quickSaleQty >= activeCampaignSellStock(p) ? 'disabled' : ''}>+</button>
+      <button class="btn" data-act="quickplus" style="font-size:22px;width:48px;height:48px;padding:0" ${quickSaleQty >= p.stock + quickSaleQty ? 'disabled' : ''}>+</button>
     </div>
     <div class="total-line" style="border-top:1px solid #eee"><span>Prix total</span><span style="color:#102b55">${money(total)}</span></div>
     <div style="font-size:13px;font-weight:700;color:#8e8e93;margin-top:12px">MOYEN DE PAIEMENT</div>
@@ -1651,7 +1583,7 @@ function validateQuickSale(){
   if(!campaign){toast('Aucune campagne active');return;}
   const p = db.products.find(x => x.id === quickSaleId);
   if(!p) return;
-  if(quickSaleQty < 1 || quickSaleQty > activeCampaignSellStock(p)){ toast('Quantité supérieure au stock de la campagne en cours'); return; }
+  if(quickSaleQty < 1 || quickSaleQty > sellStock(p)){ toast('Quantité supérieure au stock disponible'); return; }
   if(quickPayMethod === 'Crédit' && !quickCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('quick-credit-name')?.focus(); return; }
   const total = (Number(p.price) || 0) * quickSaleQty;
   if(quickPayMethod === 'Attente' && !pendTable.trim()){ toast('Choisis le n° de table (ou Comptoir)'); return; }
@@ -1683,9 +1615,9 @@ function validateQuickSale(){
 }
 
 function changeQty(id, delta){
-  const p = db.products.find(x => x.id === id); if(!p) return;
+  const p = db.products.find(x => x.id === id);
   const cur = cart[id] || 0;
-  const next = Math.min(activeCampaignSellStock(p),cur + delta);
+  const next = cur + delta;
   if(next <= 0){ delete cart[id]; }
   else { cart[id] = next; }
   openCart();
@@ -1869,7 +1801,7 @@ function gridHTML(){
   if(!prods.length) return `<div class="empty">Aucun résultat pour « ${esc(searchTerm)} »</div>`;
   return endedBanner + `<div class="grid">` + prods.map(p => {
     const inCart = cart[p.id] || 0;
-    const avail = activeCampaignSellStock(p) - inCart;
+    const avail = sellStock(p) - inCart;
     const cls = avail <= 0 ? 'out critical' : avail <= 2 ? 'critical' : avail <= lowThreshold() ? 'low' : 'good';
     const bottleCount = Math.max(0, avail);
     return `<button class="pcard" ${avail <= 0 ? 'disabled aria-disabled="true"' : 'data-act="add"'} data-id="${p.id}" style="${avail <= 0 ? 'opacity:.68;cursor:not-allowed' : ''}">
@@ -2359,11 +2291,6 @@ function refreshDebtorWindowIfOpen(){
 /* ---------- Commandes en attente de paiement (≠ crédit) ---------- */
 function createPendingOrder(items,name,total,campaign,mixed,table){
   db.pendingOrders=Array.isArray(db.pendingOrders)?db.pendingOrders:[];
-  if(!campaign||!activeCampaign()||String(activeCampaign().id)!==String(campaign.id)) throw new Error('La campagne active a changé. Réessaie la commande.');
-  for(const it of items){
-    const p=(db.products||[]).find(x=>String(x.id)===String(it.productId));
-    if(!p||Number(it.qty)>activeCampaignSellStock(p)) throw new Error('Stock insuffisant dans la campagne en cours pour '+(it.name||'ce produit'));
-  }
   const its=allocateSaleItems(items);
   const o={id:uid(),date:new Date().toISOString(),name:String(name||'').trim(),table:String(table||'').trim(),total,mixed:!!mixed,campaignId:(its[0]&&its[0].campaignId)||campaign.id,items:its};
   db.pendingOrders.unshift(o); return o;
@@ -4814,7 +4741,6 @@ function validateSale(){
   if(payMethod === 'Crédit' && !cartCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('cart-credit-name')?.focus(); return; }
   const campaign=activeCampaign();
   if(!campaign){toast('Aucune campagne active. L’administrateur doit démarrer une nouvelle vente.');return;}
-  if(items.some(({p,qty})=>qty>activeCampaignSellStock(p))){toast('Stock insuffisant dans la campagne en cours. Vérifie le panier.');return;}
   const sale = {
     id: uid(),
     date: new Date().toISOString(),
@@ -4847,7 +4773,7 @@ function validateSale(){
    ========================================================= */
 let mixQty = {}, mixPay = 'Espèces', mixCreditName = '';
 function mixProducts(){ return db.products.filter(p => p.forSale !== false); }
-function mixAvail(p){ return Math.max(0, activeCampaignSellStock(p) - (cart[p.id]||0)); }
+function mixAvail(p){ return Math.max(0, sellStock(p) - (cart[p.id]||0)); }
 function mixItems(){
   return mixProducts().map(p => ({p, qty: Math.min(mixQty[p.id]||0, mixAvail(p))})).filter(i => i.qty > 0);
 }
@@ -4931,7 +4857,7 @@ function validateMixedCase(){
   if(mixPay === 'Crédit' && !mixCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('mix-credit-name')?.focus(); return; }
   const campaign = activeCampaign();
   if(!campaign){ toast('Aucune campagne active. L’administrateur doit démarrer une nouvelle vente.'); return; }
-  if(items.some(({p, qty}) => qty > activeCampaignSellStock(p))){ toast('Stock insuffisant'); return; }
+  if(items.some(({p, qty}) => qty > sellStock(p))){ toast('Stock insuffisant'); return; }
   if(mixPay === 'Attente'){
     if(!pendTable.trim()){ toast('Choisis le n° de table (ou Comptoir)'); return; }
     const tot = mixTotal();
@@ -5491,7 +5417,7 @@ async function exportData(){
     try{
       const file = new File([data], name, {type:'application/json'});
       if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file], title:'Sauvegarde Mon Maquis'});
+        await navigator.share({files:[file], title:'Sauvegarde Gestion Boissons'});
         markExported();
         return;
       }
@@ -5516,7 +5442,7 @@ function showExportSheet(data, name){
     try{
       const file = new File([data], name, {type:'application/json'});
       if(navigator.share){
-        await navigator.share(navigator.canShare && navigator.canShare({files:[file]}) ? {files:[file], title:'Sauvegarde Mon Maquis'} : {title:name, text:data});
+        await navigator.share(navigator.canShare && navigator.canShare({files:[file]}) ? {files:[file], title:'Sauvegarde Gestion Boissons'} : {title:name, text:data});
         ov.remove(); markExported();
       }else toast('Partage indisponible : utilise Télécharger');
     }catch(e){ if(!e || e.name!=='AbortError') toast('Partage impossible : utilise Télécharger'); }
@@ -5571,60 +5497,26 @@ function restoreImportView(){
   }));
 }
 
-/* Contrôle minimal strict : on refuse les fichiers incomplets ou mal formés avant toute modification. */
-function validateBackupObject(d){
-  if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Sauvegarde illisible');
-  if(!Array.isArray(d.products) || !Array.isArray(d.sales)) throw new Error('Produits ou ventes absents');
-  const arrays=['campaigns','expenses','losses','withdrawals','pendingOrders','auditLog'];
-  for(const k of arrays) if(d[k]!==undefined && !Array.isArray(d[k])) throw new Error('Rubrique invalide : '+k);
-  for(const p of d.products){
-    if(!p || typeof p!=='object' || !p.id || typeof p.name!=='string') throw new Error('Produit invalide');
-    if(p.stock!==undefined && (!Number.isFinite(Number(p.stock)) || Number(p.stock)<0)) throw new Error('Stock produit invalide');
-  }
-  for(const sale of d.sales){
-    if(!sale || typeof sale!=='object' || !Array.isArray(sale.items)) throw new Error('Vente invalide');
-    if(sale.total!==undefined && (!Number.isFinite(Number(sale.total)) || Number(sale.total)<0)) throw new Error('Total de vente invalide');
-    for(const it of sale.items){
-      if(!it || !Number.isFinite(Number(it.qty)) || Number(it.qty)<0) throw new Error('Article de vente invalide');
-    }
-  }
-  return d;
-}
-/* Avant remplacement : copie exacte de l'état actuel dans IndexedDB. Si cette copie échoue, on annule l'import. */
-async function protectBeforeImport(){
-  const raw=JSON.stringify(db);
-  const key='preimport_'+new Date().toISOString().replace(/[:.]/g,'-');
-  const store=await idbOpen();
-  await new Promise((resolve,reject)=>{
-    const tx=store.transaction('kv','readwrite');
-    tx.objectStore('kv').put(raw,key);
-    tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error('Sauvegarde de sécurité impossible'));
-    tx.onabort=()=>reject(tx.error||new Error('Sauvegarde de sécurité annulée'));
-  });
-  try{ localStorage.setItem('mm_'+key,raw); }catch(e){}
-  return key;
-}
-async function applyImportedBackup(d){
-  const keepPin=pinStash();
-  await protectBeforeImport();
-  db=d;
-  db.settings=db.settings||{shopName:'Ma Boutique',currency:'FCFA'};
-  db.products=Array.isArray(db.products)?db.products:[];
-  db.sales=Array.isArray(db.sales)?db.sales:[];
-  db.expenses=Array.isArray(db.expenses)?db.expenses:[];
-  db.campaigns=Array.isArray(db.campaigns)?db.campaigns:[];
-  pinRestore(keepPin); refreshDerived(); saveDB();
-  restoreImportView(); toast('✅ Sauvegarde restaurée — copie précédente conservée');
-}
 function importFromText(text){
   try{
-    if(typeof text!=='string' || !text.trim()) throw new Error('Fichier vide');
-    const d=validateBackupObject(JSON.parse(text));
-    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ? Une copie de sécurité de l’état actuel sera créée avant le remplacement.', async()=>{
-      try{ await applyImportedBackup(d); }
-      catch(err){ console.error(err); toast('❌ Import annulé : sauvegarde de sécurité impossible'); }
+    const d = JSON.parse(text);
+    if(!d.products || !d.sales) throw new Error('Format invalide');
+    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
+      const keepPin = pinStash();
+      db = d;
+      db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
+      db.products = Array.isArray(db.products) ? db.products : [];
+      db.sales = Array.isArray(db.sales) ? db.sales : [];
+      db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
+      db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
+      pinRestore(keepPin); refreshDerived();
+      saveDB();
+      restoreImportView();
+      toast('✅ Sauvegarde restaurée');
     }, 'Remplacer');
-  }catch(err){ console.warn('Import refusé',err); toast('❌ Sauvegarde invalide ou incomplète'); }
+  }catch(err){
+    toast('❌ Fichier invalide');
+  }
 }
 function openPasteImport(){
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Coller une sauvegarde</div>
@@ -5634,11 +5526,28 @@ function openPasteImport(){
   ov.querySelector('#credit-confirm-ok').onclick=()=>{ const t=ov.querySelector('#paste-box').value.trim(); if(!t) return; ov.remove(); importFromText(t); };
 }
 function importData(file){
-  if(!file) return;
-  if(file.size>25*1024*1024){ toast('❌ Fichier trop volumineux (maximum 25 Mo)'); return; }
-  const reader=new FileReader();
-  reader.onerror=()=>toast('❌ Lecture du fichier impossible');
-  reader.onload=e=>importFromText(String(e.target.result||''));
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const d = JSON.parse(e.target.result);
+      if(!d.products || !d.sales) throw new Error('Format invalide');
+      askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
+        const keepPin = pinStash();
+        db = d;
+        db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
+        db.products = Array.isArray(db.products) ? db.products : [];
+        db.sales = Array.isArray(db.sales) ? db.sales : [];
+        db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
+        db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
+        pinRestore(keepPin); refreshDerived();
+        saveDB();
+        restoreImportView();
+        toast('✅ Sauvegarde restaurée');
+      }, 'Remplacer');
+    }catch(err){
+      toast('❌ Fichier invalide');
+    }
+  };
   reader.readAsText(file);
 }
 
@@ -5725,7 +5634,7 @@ document.addEventListener('click', e => {
       }
       case 'add':          addToCart(id); break;
       case 'quickminus':   quickSaleQty = Math.max(1, quickSaleQty - 1); renderQuickSale(); break;
-      case 'quickplus':    { const p = db.products.find(x => x.id === quickSaleId); if(p) quickSaleQty = Math.min(activeCampaignSellStock(p), quickSaleQty + 1); renderQuickSale(); break; }
+      case 'quickplus':    { const p = db.products.find(x => x.id === quickSaleId); if(p) quickSaleQty = Math.min(p.stock, quickSaleQty + 1); renderQuickSale(); break; }
       case 'openwave':     openWaveLink(); break;
       case 'copywave':     copyWaveLink(); break;
       case 'quickpay':     quickPayMethod = id; renderQuickSale(); break;
