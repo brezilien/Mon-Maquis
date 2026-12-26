@@ -2739,16 +2739,16 @@ function doLogout(){
 function openAccount(){
   const admin=appRole==='owner';
   const me=(appUser&&appUser.name)||ROLE_LABEL[appRole];
-  const row=(name,role,sub,onId)=>`<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span data-photo="${onId}" title="Changer la photo" style="flex:none;display:inline-flex">${avatarHTML(photoOf(onId),42,roleColor(role))}</span><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere">${esc(name)}</b><span style="font-size:11px;font-weight:700;color:#64748b">${sub}</span></span></span><span style="display:flex;align-items:center;gap:6px">${roleBadge(role)}<span style="color:#94a3b8;font-weight:900">›</span></span></button>`;
+  const row=(name,role,sub,onId)=>`<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span data-photo="${onId}" title="Changer la photo" style="flex:none;display:inline-flex">${avatarHTML(photoOf(onId),42,roleColor(role))}</span><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(name)}</b><span style="display:block;margin-top:4px">${roleBadge(role)}</span><span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:#64748b">${sub}</span></span></span><span style="color:#94a3b8;font-weight:900;font-size:18px">›</span></button>`;
   let list='';
   if(admin){
-    if(pinSet()) list+=row(db.settings.ownerName||'Administrateur principal','owner','Compte principal · code PIN','main');
+    if(pinSet()) list+=row(db.settings.ownerName||'Administrateur principal','owner','Compte principal','main');
     if(db.settings.managerPinHash) list+=row(db.settings.managerName||'Gérant','manager','Code du gérant','mgr');
     accountsList().forEach(a=>{ list+=row(a.name,a.role,'Créé le '+new Date(a.createdAt||Date.now()).toLocaleDateString('fr-FR'),'a:'+a.id); });
   }
   const ov=openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:#f1f5f9"><div style="display:flex;align-items:center;gap:12px;min-width:0"><span id="ac-myphoto" style="position:relative;flex:none;display:inline-flex">${avatarHTML(photoOf(myKey()),56,roleColor(appRole))}${myKey()?'<span style="position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:#102b55;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>':''}</span><div style="min-width:0"><div style="font-size:12px;font-weight:800;color:#64748b">Connecté en tant que</div><div style="font-size:17px;font-weight:900;color:#102b55;overflow-wrap:anywhere">${esc(me)}</div></div></div>${roleBadge(appRole)}</div>
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()),76,roleColor(appRole))}${myKey()?'<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>':''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey()?`<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey())?'Changer':'Ajouter'} la photo</button>${photoOf(myKey())?'<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>':''}</div>`:''}</div>
     ${pinSet()?`<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter</button>`:''}
     ${admin?`<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Comptes</div>
       ${pinSet()?list:'<div style="margin-top:6px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour créer des comptes, protège d’abord l’application avec ton code administrateur.</div><button type="button" id="ac-pin" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px;margin-top:8px">🔒 Créer mon code administrateur</button>'}
@@ -2759,7 +2759,10 @@ function openAccount(){
   const q=s=>ov.querySelector(s);
   if(q('#ac-out')) q('#ac-out').onclick=doLogout;
   const rePaint=()=>{ ov.remove(); renderTopbar(); openAccount(); };
-  if(q('#ac-myphoto')&&myKey()) q('#ac-myphoto').onclick=()=>pickPhoto(d=>{ setPhotoOf(myKey(),d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); });
+  const chPh=()=>pickPhoto(d=>{ setPhotoOf(myKey(),d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); });
+  if(q('#ac-myphoto')&&myKey()) q('#ac-myphoto').onclick=chPh;
+  if(q('#ac-phchange')) q('#ac-phchange').onclick=chPh;
+  if(q('#ac-phremove')) q('#ac-phremove').onclick=()=>{ setPhotoOf(myKey(),''); saveDB(); toast('Photo retirée'); rePaint(); };
   ov.querySelectorAll('[data-photo]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); e.preventDefault(); const k=b.dataset.photo; pickPhoto(d=>{ setPhotoOf(k,d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); }); });
   if(q('#ac-new')) q('#ac-new').onclick=()=>{ ov.remove(); openAccountForm(null,openAccount); };
   if(q('#ac-pin')) q('#ac-pin').onclick=()=>{ ov.remove(); createPin(openAccount); };
@@ -3152,8 +3155,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.41';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261226d'; /* identifiant technique de la version */
+const APP_VERSION = '3.42';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261226e'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
