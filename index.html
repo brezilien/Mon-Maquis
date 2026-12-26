@@ -933,6 +933,8 @@ input,select,textarea{font-size:16px!important}
 .hdr .btn[data-act="export"].need::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid #fff;animation:needDot 1.4s ease-in-out infinite}
 @keyframes needDot{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 .photo-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#eef2ff;color:#1d4ed8;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px}
+.close-one{display:flex;justify-content:center;margin-top:14px}.close-one .btn.close-camp{width:auto;min-width:200px;max-width:240px;padding:10px 18px;font-size:14px}
+#vx .vx-hrow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;line-height:1}#vx .vx-ht{flex:1 1 auto;min-width:0;white-space:nowrap;letter-spacing:.2px;line-height:1}#vx .vx-hb{display:flex;flex:0 0 auto;gap:5px;align-items:center}#vx .vx-hb button{line-height:1;display:inline-flex;align-items:center;height:30px;box-sizing:border-box;padding:0 10px!important}@media(max-width:375px){#vx .vx-pre{display:none}}@media(max-width:360px){#vx .vx-ht{font-size:11px}#vx .vx-hb button{padding:0 8px!important;font-size:11px!important}}
 </style>
 </head>
 <body>
@@ -1180,19 +1182,19 @@ function soldReportHTML(c){
   const tq=rows.reduce((n,r)=>n+r.sold,0), tv=rows.reduce((n,r)=>n+r.value,0), tl=rows.reduce((n,r)=>n+r.left,0);
   const st=c.status==='closed'?'TERMINÉE':(c.status==='queued'&&!rows.some(r=>r.sold>0)?'PROCHAINE':'EN COURS');
   const th='font-size:11px;font-weight:900;color:#64748b;text-transform:uppercase';
-  const grid='display:grid;grid-template-columns:minmax(0,1.5fr) .8fr 1.1fr .7fr;gap:6px;align-items:center';
+  const grid='display:grid;grid-template-columns:minmax(0,1.6fr) .75fr 1.15fr .6fr;gap:6px;align-items:center;font-variant-numeric:tabular-nums';
   const body=rows.length?rows.map(r=>`<div style="${grid};padding:11px 2px;border-bottom:1px solid #eef0f4">
       <div style="min-width:0"><div style="font-weight:900;color:#102b55;font-size:14px;overflow-wrap:anywhere">${esc(r.name)}</div>${r.pend>0?`<div style="font-size:11px;font-weight:800;color:#b45309">⏳ ${r.pend} en attente · ${money(r.pendValue)}</div>`:''}${r.lost>0?`<div style="font-size:11px;font-weight:800;color:#dc2626">${r.lost} perdue${r.lost>1?'s':''}</div>`:''}</div>
-      <div style="text-align:center;font-weight:900;font-size:16px;color:#15803d">${r.sold}</div>
+      <div style="text-align:right;font-weight:900;font-size:14px;line-height:1.2;color:#15803d">${r.sold}</div>
       <div style="text-align:right;font-weight:900;font-size:14px;color:#102b55;white-space:nowrap">${money(r.value)}</div>
-      <div style="text-align:center;font-weight:800;font-size:14px;color:${r.left<=2?'#dc2626':'#64748b'}">${r.left}</div>
+      <div style="text-align:right;font-weight:800;font-size:14px;line-height:1.2;color:${r.left<=2?'#dc2626':'#64748b'}">${r.left}</div>
     </div>`).join(''):'<div style="padding:18px 4px;color:#64748b;font-weight:700;text-align:center">Aucun produit dans cette vente.</div>';
   return `<div class="sheet-h"><h2>📊 Bilan par produit</h2><button data-act="close">✕</button></div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin:0 -2px">${chips}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 8px"><b style="font-size:16px;color:#102b55">${campaignLabel(c)}</b><span style="font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;background:${st==='TERMINÉE'?'#e2e8f0':'#dcfce7'};color:${st==='TERMINÉE'?'#475569':'#15803d'}">${st}</span></div>
-    <div style="${grid};padding:6px 2px;border-bottom:2px solid #e5eaf2"><div style="${th}">Produit</div><div style="${th};text-align:center">Vendues</div><div style="${th};text-align:right">Valeur</div><div style="${th};text-align:center">Reste</div></div>
+    <div style="${grid};padding:6px 2px;border-bottom:2px solid #e5eaf2"><div style="${th}">Produit</div><div style="${th};text-align:right">Vendues</div><div style="${th};text-align:right">Valeur</div><div style="${th};text-align:right">Reste</div></div>
     ${body}
-    <div style="${grid};padding:13px 2px;margin-top:4px;background:#f0fdf4;border-radius:12px"><div style="font-weight:900;color:#102b55;padding-left:8px">Total</div><div style="text-align:center;font-weight:900;font-size:16px;color:#15803d">${tq}</div><div style="text-align:right;font-weight:900;font-size:14px;color:#15803d;white-space:nowrap">${money(tv)}</div><div style="text-align:center;font-weight:800;color:#64748b;padding-right:4px">${tl}</div></div>
+    <div style="${grid};padding:13px 2px;margin-top:4px;background:#f0fdf4;border-radius:12px"><div style="font-weight:900;color:#102b55;padding-left:8px">Total</div><div style="text-align:right;font-weight:900;font-size:14px;line-height:1.2;color:#15803d">${tq}</div><div style="text-align:right;font-weight:900;font-size:14px;line-height:1.2;color:#15803d;white-space:nowrap">${money(tv)}</div><div style="text-align:right;font-weight:800;font-size:14px;line-height:1.2;color:#64748b">${tl}</div></div>
     <div style="margin-top:10px;font-size:11px;font-weight:700;color:#94a3b8;line-height:1.4">Les ventes à crédit sont comptées. Les commandes en attente de paiement ne sont pas encore des ventes : elles sont retirées du « Reste » mais pas des « Vendues ».</div>`;
 }
 function openSoldReport(cid){
@@ -1567,7 +1569,7 @@ function renderQuickSale(){
     ${payGroupsHTML(quickPayMethod,'quickpay')}
     ${quickPayMethod === 'Wave' ? waveCheckoutHTML(total) : ''}
     ${quickPayMethod === 'Attente' ? tablePickerHTML() : ''}
-    ${quickPayMethod === 'Crédit' ? `<div style="margin-top:10px"><input id="quick-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(quickCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #dc2626;border-radius:10px;font-size:16px;box-sizing:border-box"><div style="font-size:11px;color:#8e8e93;margin-top:4px">Nom du client à crédit</div></div>` : ''}
+    ${quickPayMethod === 'Crédit' ? `<div style="margin-top:10px">${creditNameFieldHTML('quick-credit-name',quickCreditName,'#dc2626','Nom du client à crédit')}</div>` : ''}
     <div style="display:flex;gap:9px;margin-top:18px">
       <button class="btn full" data-act="quickquit" style="flex:1;padding:16px">Annuler</button>
       <button class="btn primary full" data-act="quickvalidate" style="flex:2;padding:16px;font-size:17px">Valider — ${money(total)}</button>
@@ -2189,6 +2191,29 @@ function groupByDay(sales, renderFn, opts){
     </section>`;
   }).join('');
 }
+/* Champ « nom du client à crédit » avec flèche ▾ : liste des créanciers en attente */
+function pendingDebtorList(){
+  const m={}, order=[];
+  (db.sales||[]).forEach(x=>{ const r=creditRemaining(x); if(!(r>0)) return; const k=debtorKey(x.debtorName); if(!m[k]){ m[k]={name:(x.debtorName||'').trim()||'Client sans nom',due:0}; order.push(k); } m[k].due+=r; });
+  return order.map(k=>m[k]).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+}
+function creditNameFieldHTML(id,val,border,hint){
+  const n=pendingDebtorList().length;
+  return `<div style="position:relative"><div style="display:flex;gap:6px;align-items:stretch"><input id="${id}" type="text" maxlength="60" autocomplete="off" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(val)}" style="flex:1;min-width:0;padding:10px 12px;border:1px solid ${border};border-radius:10px;font-size:16px;box-sizing:border-box">${n?`<button type="button" data-act="pickdebtor" data-for="${id}" aria-label="Choisir un client en attente" style="flex:none;min-width:48px;border:1px solid ${border};border-radius:10px;background:#fff7ed;color:#c2410c;font-weight:900;font-size:13px;line-height:1.1;padding:0 8px">▾<br><span style="font-size:10px">${n} client${n>1?'s':''}</span></button>`:''}</div><div id="${id}-list" style="display:none"></div>${hint?`<div style="font-size:11px;color:#8e8e93;margin-top:4px">${hint}</div>`:''}</div>`;
+}
+function togglePickDebtor(fid){
+  const box=document.getElementById(fid+'-list'); if(!box) return;
+  if(box.style.display!=='none'){ box.style.display='none'; return; }
+  const list=pendingDebtorList();
+  box.innerHTML='<div style="margin-top:6px;border:1.5px solid #fed7aa;background:#fff;border-radius:12px;max-height:220px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.12)">'+list.map(d=>`<button type="button" data-act="pickdebtorname" data-for="${esc(fid)}" data-name="${esc(d.name)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:0;border-bottom:1px solid #f1f5f9;background:#fff;text-align:left;font-size:15px;font-weight:800;color:#102b55"><span style="min-width:0;overflow-wrap:anywhere">👤 ${esc(d.name)}</span><span style="flex:none;color:#b45309;font-size:13px">doit ${esc(money(d.due))}</span></button>`).join('')+'</div>';
+  box.style.display='block';
+}
+function pickDebtorName(fid,name){
+  const inp=document.getElementById(fid); if(!inp) return;
+  inp.value=name; inp.dispatchEvent(new Event('input',{bubbles:true}));
+  const box=document.getElementById(fid+'-list'); if(box) box.style.display='none';
+  toast('Client : '+name);
+}
 function debtorKey(name){
   return String(name||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase()||'__sans_nom__';
 }
@@ -2650,22 +2675,57 @@ function applyRole(){
 /* ---------- COMPTES : administrateurs, gérants, caissiers ---------- */
 function accountsList(){ db.settings=db.settings||{}; db.settings.accounts=Array.isArray(db.settings.accounts)?db.settings.accounts:[]; return db.settings.accounts; }
 function resolvePin(h){
-  if(h===db.settings.pinHash) return {role:'owner',name:db.settings.ownerName||'Administrateur'};
-  if(db.settings.managerPinHash&&h===db.settings.managerPinHash) return {role:'manager',name:db.settings.managerName||'Gérant'};
+  if(h===db.settings.pinHash) return {role:'owner',name:db.settings.ownerName||'Administrateur',key:'main'};
+  if(db.settings.managerPinHash&&h===db.settings.managerPinHash) return {role:'manager',name:db.settings.managerName||'Gérant',key:'mgr'};
   const a=accountsList().find(x=>x.pinHash===h);
-  return a?{role:a.role==='admin'?'owner':a.role,name:a.name}:null;
+  return a?{role:a.role==='admin'?'owner':a.role,name:a.name,key:'a:'+a.id}:null;
 }
 function pinTaken(pin,exceptId){
   const h=pinHash(pin);
   if(h===db.settings.pinHash||(db.settings.managerPinHash&&h===db.settings.managerPinHash)) return true;
   return accountsList().some(a=>a.pinHash===h&&a.id!==exceptId);
 }
+/* Photos des comptes (administrateur, gérant, caissier…) : petite image carrée, enregistrée avec les données */
+function photoOf(key){
+  if(key==='main') return (db.settings&&db.settings.ownerPhoto)||'';
+  if(key==='mgr') return (db.settings&&db.settings.managerPhoto)||'';
+  if(String(key||'').startsWith('a:')){ const a=accountsList().find(x=>x.id===key.slice(2)); return (a&&a.photo)||''; }
+  return '';
+}
+function setPhotoOf(key,data){
+  if(key==='main') db.settings.ownerPhoto=data||'';
+  else if(key==='mgr') db.settings.managerPhoto=data||'';
+  else if(String(key||'').startsWith('a:')){ const a=accountsList().find(x=>x.id===key.slice(2)); if(a) a.photo=data||''; }
+}
+function myKey(){ return (appUser&&appUser.key)||(appRole==='owner'?'main':''); }
+function avatarHTML(photo,size,bg,cls){
+  const st='width:'+size+'px;height:'+size+'px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-size:'+Math.round(size*.5)+'px;background:'+bg;
+  return photo?`<span class="${cls||''}" style="${st};background:#e2e8f0"><img src="${photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span>`:`<span class="${cls||''}" style="${st}">👤</span>`;
+}
+function roleColor(r){ return {owner:'#15803d',admin:'#15803d',manager:'#7c3aed',cashier:'#b45309',guest:'#64748b'}[r]||'#15803d'; }
+function readPhotoFile(file){
+  return new Promise((resolve,reject)=>{
+    const rd=new FileReader(); rd.onerror=()=>reject(new Error('Lecture impossible'));
+    rd.onload=()=>{ const im=new Image(); im.onerror=()=>reject(new Error('Image non reconnue'));
+      im.onload=()=>{ const S=160, side=Math.min(im.width,im.height), sx=(im.width-side)/2, sy=(im.height-side)/2;
+        const cv=document.createElement('canvas'); cv.width=S; cv.height=S; const cx=cv.getContext('2d'); if(!cx) return reject(new Error('Canvas indisponible'));
+        cx.drawImage(im,sx,sy,side,side,0,0,S,S); resolve(cv.toDataURL('image/jpeg',0.82)); };
+      im.src=rd.result; };
+    rd.readAsDataURL(file);
+  });
+}
+function pickPhoto(cb){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.style.display='none';
+  inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; inp.remove(); if(!f) return;
+    try{ cb(await readPhotoFile(f)); }catch(e){ toast('Impossible de lire cette photo (JPG ou PNG).'); } };
+  document.body.appendChild(inp); inp.click();
+}
 function renderTopbar(){
   let t=document.getElementById('topbar');
   if(!t){ t=document.createElement('div'); t.id='topbar'; const v=document.getElementById('view'); v.parentNode.insertBefore(t,v); }
   const nm=(appUser&&appUser.name)||ROLE_LABEL[appRole]||'';
   const rc={owner:'#15803d',manager:'#7c3aed',cashier:'#b45309',guest:'#64748b'}[appRole]||'#15803d';
-  t.innerHTML=`<button type="button" data-act="account" aria-label="Mon compte"><span class="av" style="background:${rc}">👤</span><span class="nm">${esc(nm.length>14?nm.slice(0,13)+'…':nm)}</span>${nm===(ROLE_LABEL[appRole]||'')?'':`<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole]||'')}</span>`}</button>`;
+  t.innerHTML=`<button type="button" data-act="account" aria-label="Mon compte">${avatarHTML(photoOf(myKey()),30,rc,"av")}<span class="nm">${esc(nm.length>14?nm.slice(0,13)+'…':nm)}</span>${nm===(ROLE_LABEL[appRole]||'')?'':`<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole]||'')}</span>`}</button>`;
 }
 function roleBadge(r){
   const m={owner:['#dcfce7','#15803d'],admin:['#dcfce7','#15803d'],manager:['#ede9fe','#6d28d9'],cashier:['#ffedd5','#b45309']}[r]||['#e2e8f0','#475569'];
@@ -2679,7 +2739,7 @@ function doLogout(){
 function openAccount(){
   const admin=appRole==='owner';
   const me=(appUser&&appUser.name)||ROLE_LABEL[appRole];
-  const row=(name,role,sub,onId)=>`<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere">${esc(name)}</b><span style="font-size:11px;font-weight:700;color:#64748b">${sub}</span></span><span style="display:flex;align-items:center;gap:6px">${roleBadge(role)}<span style="color:#94a3b8;font-weight:900">›</span></span></button>`;
+  const row=(name,role,sub,onId)=>`<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span data-photo="${onId}" title="Changer la photo" style="flex:none;display:inline-flex">${avatarHTML(photoOf(onId),42,roleColor(role))}</span><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere">${esc(name)}</b><span style="font-size:11px;font-weight:700;color:#64748b">${sub}</span></span></span><span style="display:flex;align-items:center;gap:6px">${roleBadge(role)}<span style="color:#94a3b8;font-weight:900">›</span></span></button>`;
   let list='';
   if(admin){
     if(pinSet()) list+=row(db.settings.ownerName||'Administrateur principal','owner','Compte principal · code PIN','main');
@@ -2688,7 +2748,7 @@ function openAccount(){
   }
   const ov=openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:#f1f5f9"><div style="min-width:0"><div style="font-size:12px;font-weight:800;color:#64748b">Connecté en tant que</div><div style="font-size:17px;font-weight:900;color:#102b55;overflow-wrap:anywhere">${esc(me)}</div></div>${roleBadge(appRole)}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:#f1f5f9"><div style="display:flex;align-items:center;gap:12px;min-width:0"><span id="ac-myphoto" style="position:relative;flex:none;display:inline-flex">${avatarHTML(photoOf(myKey()),56,roleColor(appRole))}${myKey()?'<span style="position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:#102b55;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>':''}</span><div style="min-width:0"><div style="font-size:12px;font-weight:800;color:#64748b">Connecté en tant que</div><div style="font-size:17px;font-weight:900;color:#102b55;overflow-wrap:anywhere">${esc(me)}</div></div></div>${roleBadge(appRole)}</div>
     ${pinSet()?`<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter</button>`:''}
     ${admin?`<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Comptes</div>
       ${pinSet()?list:'<div style="margin-top:6px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour créer des comptes, protège d’abord l’application avec ton code administrateur.</div><button type="button" id="ac-pin" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px;margin-top:8px">🔒 Créer mon code administrateur</button>'}
@@ -2698,6 +2758,9 @@ function openAccount(){
   </div>`);
   const q=s=>ov.querySelector(s);
   if(q('#ac-out')) q('#ac-out').onclick=doLogout;
+  const rePaint=()=>{ ov.remove(); renderTopbar(); openAccount(); };
+  if(q('#ac-myphoto')&&myKey()) q('#ac-myphoto').onclick=()=>pickPhoto(d=>{ setPhotoOf(myKey(),d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); });
+  ov.querySelectorAll('[data-photo]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); e.preventDefault(); const k=b.dataset.photo; pickPhoto(d=>{ setPhotoOf(k,d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); }); });
   if(q('#ac-new')) q('#ac-new').onclick=()=>{ ov.remove(); openAccountForm(null,openAccount); };
   if(q('#ac-pin')) q('#ac-pin').onclick=()=>{ ov.remove(); createPin(openAccount); };
   if(q('#ac-rights')) q('#ac-rights').onclick=()=>{ ov.remove(); openManagerAccount(openAccount); };
@@ -2709,9 +2772,11 @@ function openAccount(){
 function openAccountForm(id,back){
   const acc=id?accountsList().find(a=>a.id===id):null;
   let role=acc?acc.role:'cashier';
+  let photoTmp=(acc&&acc.photo)||'';
   const roles=[['admin','Administrateur','Accès complet, comme toi.'],['manager','Gérant','Vend, voit les ventes ; droits réglables.'],['cashier','Caissier','Vend et encaisse seulement.']];
   const ov=openOverlay(`<div style="text-align:left">
     <div style="font-size:17px;font-weight:900;color:#102b55;margin-bottom:10px">${acc?'🔑 Modifier le compte':'＋ Créer un compte'}</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><span id="ac-ph">${avatarHTML(photoTmp,64,roleColor(role))}</span><div style="display:flex;flex-direction:column;gap:6px"><button type="button" id="ac-phbtn" style="padding:9px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 Choisir une photo</button><button type="button" id="ac-phdel" style="display:${photoTmp?'block':'none'};padding:6px 14px;border-radius:10px;border:0;background:#f1f5f9;color:#64748b;font-weight:800;font-size:12px">Retirer la photo</button></div></div>
     <div style="font-size:12px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Type de compte</div>
     <div id="ac-roles" style="display:flex;gap:6px">${roles.map(r=>`<button type="button" data-r="${r[0]}" style="flex:1;padding:10px 4px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;font-weight:900;font-size:13px;color:#475569">${r[1]}</button>`).join('')}</div>
     <div id="ac-desc" style="min-height:34px;margin:7px 2px 10px;font-size:12px;font-weight:700;color:#64748b;line-height:1.4"></div>
@@ -2723,7 +2788,10 @@ function openAccountForm(id,back){
     ${acc?'<button type="button" id="ac-del" style="width:100%;margin-top:8px;padding:11px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:14px">Supprimer ce compte</button>':''}
   </div>`,back);
   const paint=()=>{ ov.querySelectorAll('#ac-roles [data-r]').forEach(b=>{ const on=b.dataset.r===role; b.style.borderColor=on?'#102b55':'#cbd5e1'; b.style.background=on?'#102b55':'#fff'; b.style.color=on?'#fff':'#475569'; }); ov.querySelector('#ac-desc').textContent=(roles.find(r=>r[0]===role)||[])[2]||''; };
-  ov.querySelectorAll('#ac-roles [data-r]').forEach(b=>b.onclick=()=>{ role=b.dataset.r; paint(); }); paint();
+  ov.querySelectorAll('#ac-roles [data-r]').forEach(b=>b.onclick=()=>{ role=b.dataset.r; paint(); paintPh(); }); paint();
+  const paintPh=()=>{ ov.querySelector('#ac-ph').innerHTML=avatarHTML(photoTmp,64,roleColor(role)); ov.querySelector('#ac-phdel').style.display=photoTmp?'block':'none'; };
+  ov.querySelector('#ac-phbtn').onclick=()=>pickPhoto(d=>{ photoTmp=d; paintPh(); });
+  ov.querySelector('#ac-phdel').onclick=()=>{ photoTmp=''; paintPh(); };
   ov.querySelector('#credit-confirm-ok').onclick=()=>{
     const name=(ov.querySelector('#ac-name').value||'').trim().slice(0,30), a=ov.querySelector('#ac-p1').value, b=ov.querySelector('#ac-p2').value;
     if(!name) return ovError(ov,'Donne un nom au compte');
@@ -2732,14 +2800,14 @@ function openAccountForm(id,back){
       if(a!==b) return ovError(ov,'Les deux codes sont différents');
       if(pinTaken(a,acc&&acc.id)) return ovError(ov,'Ce code est déjà utilisé par un autre compte');
     }
-    if(acc){ acc.name=name; acc.role=role; if(a) acc.pinHash=pinHash(a); }
-    else accountsList().push({id:uid(),name,role,pinHash:pinHash(a),createdAt:new Date().toISOString()});
+    if(acc){ acc.name=name; acc.role=role; acc.photo=photoTmp; if(a) acc.pinHash=pinHash(a); }
+    else accountsList().push({id:uid(),name,role,photo:photoTmp,pinHash:pinHash(a),createdAt:new Date().toISOString()});
     saveDB(); ov.remove(); toast('✅ Compte '+(acc?'modifié':'créé')+' : '+name+' · '+ROLE_LABEL[role]); if(back) back();
   };
   const d=ov.querySelector('#ac-del'); if(d) d.onclick=()=>askConfirm('Supprimer le compte de '+acc.name+' ?',()=>{ db.settings.accounts=accountsList().filter(x=>x.id!==acc.id); saveDB(); ov.remove(); toast('Compte supprimé'); if(back) back(); },'Supprimer');
 }
 function pinSet(){return !!(db.settings && db.settings.pinHash);}
-function pinStash(){const t=db.settings||{};return {p:t.pinHash,r:t.recoveryHash,i:t.idleMinutes,n:t.ownerName,m:t.managerPinHash,a:t.accounts};}
+function pinStash(){const t=db.settings||{};return {p:t.pinHash,r:t.recoveryHash,i:t.idleMinutes,n:t.ownerName,m:t.managerPinHash,a:t.accounts,op:t.ownerPhoto,mp:t.managerPhoto};}
 function pinRestore(st){
   db.settings=db.settings||{shopName:'Ma Boutique',currency:'FCFA'};
   /* Le code de cet appareil est prioritaire ; sinon on garde celui du fichier importé (jamais de suppression) */
@@ -2749,6 +2817,8 @@ function pinRestore(st){
   if(st.n) db.settings.ownerName=st.n;
   if(st.m) db.settings.managerPinHash=st.m;
   if(Array.isArray(st.a)&&st.a.length) db.settings.accounts=st.a;
+  if(st.op) db.settings.ownerPhoto=st.op;
+  if(st.mp) db.settings.managerPhoto=st.mp;
 }
 /* Inactivité : après 2 ou 5 minutes sans toucher l'écran, l'application se ferme (écran de verrouillage ou de reprise) */
 let lastActivity=Date.now();
@@ -2879,7 +2949,7 @@ function showLockScreen(){
     const h=pinHash(inp.value);
     const who=resolvePin(h);
     if(who){
-      appRole=who.role; appUser={name:who.name,role:who.role};
+      appRole=who.role; appUser={name:who.name,role:who.role,key:who.key};
       el.remove(); pinKeepAlive(); applyRole();
     }
     else{
@@ -3082,8 +3152,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.37';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261225j'; /* identifiant technique de la version */
+const APP_VERSION = '3.41';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261226d'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3221,7 +3291,7 @@ function renderHistory(){
     const p=x.p, stock=Math.max(0,Number(x.q)||0), cls=stock<=2?'critical':stock<=lowThreshold()?'low':'good';
     return `<div class="vx-prod" data-product-palette="${esc(p.id)}"><span class="vx-dot ${cls}" aria-label="${stock} bouteilles restantes">${stock}</span><div class="vx-pimg">${p.image?`<img src="${p.image}" alt="${esc(p.name)}">`:'🥤'}</div><div class="vx-pt"><span class="vx-pn">${esc(p.name)}</span></div><span class="vx-pp">${money(p.price)}</span></div>`;
   }).join('');
-  const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h" style="display:flex;align-items:center;justify-content:space-between;gap:8px">En vente · Campagne ${campaignNum(c)}<span style="display:flex;gap:6px"><button type="button" data-act="openrestock" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-weight:900;font-size:12px;white-space:nowrap">📦 Ravitailler</button><button type="button" data-act="soldreport" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:12px;white-space:nowrap">📊 Bilan</button></span></div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
+  const productsHTML = openList.map(c=>{ const rows=prodRows(c); return rows?`<div class="vx-h vx-hrow"><span class="vx-ht"><span class="vx-pre">En vente · </span>Campagne ${campaignNum(c)}</span><span class="vx-hb"><button type="button" data-act="openrestock" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-weight:900;font-size:12px;white-space:nowrap">📦 Ravitailler</button><button type="button" data-act="soldreport" data-id="${esc(c.id)}" style="text-transform:none;letter-spacing:0;padding:6px 11px;border-radius:999px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:12px;white-space:nowrap">📊 Bilan</button></span></div><div class="vx-prods">${rows}</div>`:''; }).join('') || '<div class="vx-h">En vente</div><div class="vx-empty">Aucun produit actuellement en vente.</div>';
 
   const todayKey=localDay(new Date().toISOString());
   const todaySales=(db.sales||[]).filter(s=>localDay(s.date||s.createdAt||'')===todayKey);
@@ -3493,7 +3563,7 @@ function allocBeer(qty){
 function lossFmt(n){ return (typeof fmtDots==='function')?fmtDots(n):String(n); }
 function lossWineRowHTML(){
   const wines=(db.products||[]).filter(p=>isWineProduct(p)&&sellStock(p)>0);
-  const sel='width:100%;padding:11px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45';
+  const sel='width:100%;padding:11px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px';
   return `<div class="loss-w-row" style="border:1px solid #e9d5ff;border-radius:12px;padding:10px;margin-top:8px;background:#faf5ff">
     <div style="display:flex;gap:8px;align-items:center"><select class="lw-prod" style="${sel}">${wines.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (stock ${sellStock(p)})</option>`).join('')}</select><button type="button" onclick="removeLossWine(this)" aria-label="Retirer" style="flex:0 0 auto;border:1px solid #cbd5e1;background:#fff;color:#64748b;border-radius:9px;padding:8px 11px;font-weight:900">✕</button></div>
     <div style="display:flex;gap:10px;margin-top:8px"><label style="flex:1;margin:0">Casiers<input class="lw-crates" type="text" inputmode="numeric" placeholder="0"></label><label style="flex:1;margin:0">+ Bouteilles<input class="lw-btl" type="text" inputmode="numeric" placeholder="0"></label></div>
@@ -3522,7 +3592,7 @@ function openLossForm(){
     </div>`:''}
     <div id="loss-sum" style="margin:12px 0 6px;font-size:13px;font-weight:800;color:#142b45;line-height:1.6"></div>
     <label>Raison
-      <select id="loss-reason" style="width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45">${LOSS_REASONS.map(x=>`<option>${x}</option>`).join('')}</select>
+      <select id="loss-reason" style="width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px">${LOSS_REASONS.map(x=>`<option>${x}</option>`).join('')}</select>
     </label>
     <label>Date<input id="loss-date" type="date" value="${today}" max="${today}"></label>
     <label>Note (facultatif)<input id="loss-note" type="text" maxlength="80" placeholder="Ex. Congélateur trop froid"></label>
@@ -3616,7 +3686,7 @@ function openExpenseForm(){
   modal(`
     <div class="sheet-h"><h2>Nouvelle dépense</h2><button data-act="close">✕</button></div>
     <label>Catégorie
-      <select id="exp-cat" style="width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45">
+      <select id="exp-cat" style="width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px">
         ${Object.keys(EXP_CATS).map(k => `<option value="${esc(k)}">${EXP_CATS[k]} ${esc(k)}</option>`).join('')}
       </select>
     </label>
@@ -4197,18 +4267,18 @@ function withdrawalsBoxHTML(r){
 function withdrawalSourceOptions(destId,selId){
   const list=(db.campaigns||[]).filter(c=>String(c.id)!==String(destId)).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
   let best=selId; if(!best){ let m=-Infinity; list.forEach(c=>{const v=campaignCash(c); if(v>m){m=v;best=c.id;}}); }
-  return list.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(best)?'selected':''}>${esc(c.name||'Campagne')} N°${campaignNum(c)} · reste ${esc(money(campaignCash(c)))}</option>`).join('');
+  return list.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(best)?'selected':''}>${esc(campaignLabel(c))} · reste ${esc(money(campaignCash(c)))}</option>`).join('');
 }
 function openWithdrawalForm(){
   const camps=(db.campaigns||[]).slice().sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
   if(camps.length<2){ toast('Il faut au moins deux campagnes'); return; }
   const today=localDay(new Date().toISOString());
   const dest=(closableCampaigns()[0]||camps[0]).id;
-  const sel='width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45';
+  const sel='width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px';
   modal(`<div class="sheet-h"><h2>Prélèvement pour ravitaillement</h2><button data-act="close">✕</button></div>
     <label>Montant<input id="wd-amount" type="text" data-money="1" inputmode="numeric" placeholder="Ex. 16.000"></label>
     <label>Prélevé sur la caisse de<select id="wd-from" style="${sel}">${withdrawalSourceOptions(dest)}</select></label>
-    <label>Pour le stock de<select id="wd-to" style="${sel}">${camps.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(dest)?'selected':''}>${esc(c.name||'Campagne')} N°${campaignNum(c)}</option>`).join('')}</select></label>
+    <label>Pour le stock de<select id="wd-to" style="${sel}">${camps.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===String(dest)?'selected':''}>${esc(campaignLabel(c))}</option>`).join('')}</select></label>
     <label>Date<input id="wd-date" type="date" value="${today}" max="${today}"></label>
     <label>Note (facultatif)<input id="wd-note" type="text" maxlength="80" placeholder="Ex. Achat 3 casiers"></label>
     <button class="btn primary full" data-act="withdrawsave" style="margin-top:14px;padding:15px;font-size:16px">Enregistrer le prélèvement</button>`);
@@ -4277,7 +4347,7 @@ function openCloseCampaign(){
   if(list.length===1){ showCloseRecap(list[0].id); return; }
   const rows=list.map(c=>{ const r=campaignRecap(c); const act=c.status==='active';
     return `<button type="button" data-act="closecampaignid" data-id="${esc(c.id)}" style="display:block;width:100%;text-align:left;margin-top:8px;padding:12px;border-radius:12px;border:2px solid ${act?'#bbf7d0':'#fde68a'};background:#fff;color:#142b45">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:15px">${esc(c.name||'Campagne')} · N°${campaignNum(c)}</b><span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;background:${act?'#dcfce7':'#fef3c7'};color:${act?'#15803d':'#b45309'}">${act?'EN COURS':'SUIVANTE'}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:15px">${esc(campaignLabel(c))}</b><span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;background:${act?'#dcfce7':'#fef3c7'};color:${act?'#15803d':'#b45309'}">${act?'EN COURS':'SUIVANTE'}</span></div>
       <div style="font-size:12px;color:#64748b;font-weight:700;margin-top:4px">${r.remaining>0?r.remaining+' bouteille'+(r.remaining>1?'s':'')+' restante'+(r.remaining>1?'s':''):'Stock épuisé'} · VT ${money(r.vt)} · VS ${money(r.vs)}</div></button>`; }).join('');
   modal(`<div class="sheet-h"><h2>Quelle campagne clôturer ?</h2><button data-act="close">✕</button></div>
     <div style="font-size:13px;color:#64748b;font-weight:700">Choisis la campagne à clôturer. Les autres restent ouvertes.</div>${rows}
@@ -4291,7 +4361,7 @@ function showCloseRecap(id){
   const li=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #eef0f4;font-size:14px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right">${v}</b></div>`;
   const rest=r.lines.filter(x=>x.remaining>0).map(x=>esc(x.name)+' ×'+x.remaining).join(' · ');
   modal(`<div class="sheet-h"><h2>Clôturer cette campagne ?</h2><button data-act="close">✕</button></div>
-    <div style="font-size:13px;font-weight:800;color:#102b55;margin-bottom:4px">${esc(c.name||'Campagne')} · N°${campaignNum(c)}</div>
+    <div style="font-size:13px;font-weight:800;color:#102b55;margin-bottom:4px">${esc(campaignLabel(c))}</div>
     ${li('Casiers rechargés',fmtCrates(r.crates))}${li('Bouteilles vendues',r.sold)}${li('Bouteilles restantes',r.remaining+(rest?'<br><span style="font-size:11px;font-weight:700;color:#64748b">'+rest+'</span>':''))}
     ${li('Total des ventes (VT)',money(r.vt))}${li('Total du stock acheté (VS)',money(r.vs))}${li('Dépenses enregistrées',money(r.exp),'#dc2626')}
     ${r.lossQty>0?li('Pertes (déjà dans le bénéfice)',r.lossQty+' bouteille'+(r.lossQty>1?'s':'')+' · '+money(r.lossValue),'#dc2626'):''}
@@ -4395,7 +4465,7 @@ function closeButtonsHTML(){
   const done=c=>campaignStockLines(c,'remaining').length===0;
   list.sort((a,b)=>(done(b)?1:0)-(done(a)?1:0)||new Date(a.createdAt||0)-new Date(b.createdAt||0));
   const btn=(c)=>`<button type="button" class="btn close-camp${done(c)?'':' soft'}" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>${done(c)?'stock épuisé ✓':'en cours'}</small></button>`;
-  if(list.length===1) return `<div style="margin-top:12px">${btn(list[0])}</div>`;
+  if(list.length===1) return `<div class="close-one">${btn(list[0])}</div>`;
   if(list.length===2) return `<div class="two" style="margin-top:12px">${btn(list[0])}${btn(list[1])}</div>`;
   return `<div class="two" style="margin-top:12px">${btn(list[0])}<button type="button" class="btn close-camp" data-act="closecampaign">🏁 Clôturer…<small>choisir (${list.length} campagnes)</small></button></div>`;
 }
@@ -4654,7 +4724,7 @@ function openCart(){
       }).join('')}
     </div>
     ${payMethod === 'Wave' ? waveCheckoutHTML(total) : ''}
-    ${payMethod === 'Crédit' ? `<div style="margin:10px 0"><input id="cart-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(cartCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #dc2626;border-radius:10px;font-size:16px;box-sizing:border-box"><div style="font-size:11px;color:#8e8e93;margin-top:4px">Nom du client à crédit</div></div>` : ''}
+    ${payMethod === 'Crédit' ? `<div style="margin:10px 0">${creditNameFieldHTML('cart-credit-name',cartCreditName,'#dc2626','Nom du client à crédit')}</div>` : ''}
     <button class="btn primary full" data-act="validatesale" style="margin-top:16px;padding:16px;font-size:17px">
       ✅ Valider — ${money(total)}
     </button>
@@ -4721,7 +4791,7 @@ function mixRenderPay(){
   const cr=document.getElementById('mx-credit');
   if(cr && mixPay === 'Attente'){ cr.innerHTML = tablePickerHTML(); }
   else if(cr) cr.innerHTML = (mixPay === 'Crédit')
-    ? `<div style="margin:10px 0"><input id="mix-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(mixCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;box-sizing:border-box"></div>` : '';
+    ? `<div style="margin:10px 0">${creditNameFieldHTML('mix-credit-name',mixCreditName,'#cbd5e1','')}</div>` : '';
   mixRefresh();
 }
 function mixRefresh(){
@@ -5324,7 +5394,7 @@ function openSettings(){
       <input id="f-low" type="number" inputmode="numeric" min="1" max="200" value="${lowThreshold()}">
     </label>
     <label>Fermeture automatique après inactivité
-      <select id="f-idle" style="width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;background:#fff;color:#142b45">
+      <select id="f-idle" style="width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px">
         <option value="2" ${Number(db.settings.idleMinutes)===2?'selected':''}>2 minutes</option>
         <option value="5" ${Number(db.settings.idleMinutes)===2?'':'selected'}>5 minutes</option>
       </select>
@@ -5595,6 +5665,8 @@ document.addEventListener('click', e => {
       case 'mixpay':       mixPay = id; mixRenderPay(); break;
       case 'mixvalidate':  validateMixedCase(); break;
       case 'mixclear':     mixQty = {}; mixRefresh(); break;
+      case 'pickdebtor':   togglePickDebtor(el.dataset.for); break;
+      case 'pickdebtorname': pickDebtorName(el.dataset.for,el.dataset.name); break;
       case 'opencart':     cartCreditName = creditOrderFor || ''; if(creditOrderFor) payMethod = 'Crédit'; openCart(); break;
       case 'addorder':     startOrderForDebtor(id); break;
       case 'pendingpay':   openPendingPay(id); break;
