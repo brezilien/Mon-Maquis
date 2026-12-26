@@ -812,8 +812,10 @@ input,select,textarea{font-size:16px!important}
 #lockscreen #lock-forgot.pressed{opacity:.45;box-shadow:none}
 @keyframes bigBtnPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}60%{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
 @keyframes bigBtnIn{0%{opacity:0;transform:translateY(12px) scale(.94)}100%{opacity:1;transform:none}}
-#lockscreen #lock-ok,#closedscreen #closed-open,#idlescreen #idle-ok{animation:bigBtnIn .4s ease-out backwards .35s,bigBtnPulse 2.4s ease-out 1s infinite}
-#lockscreen #lock-ok.pressed,#closedscreen #closed-open.pressed,#idlescreen #idle-ok.pressed{animation:none}
+#closedscreen #closed-open,#idlescreen #idle-ok{animation:bigBtnIn .4s ease-out backwards .35s,bigBtnPulse 2.4s ease-out 1s infinite}
+#lockscreen #lock-ok{animation:none;touch-action:manipulation}
+#lockscreen #lock-ok.pressed{transform:scale(.97)!important}
+#closedscreen #closed-open.pressed,#idlescreen #idle-ok.pressed{animation:none}
 @media(prefers-reduced-motion:reduce){#lockscreen #lock-ok,#closedscreen #closed-open,#idlescreen #idle-ok{animation:none}}
 
 /* ---------- Onglet Ventes (design v3.16) ---------- */
@@ -922,6 +924,15 @@ input,select,textarea{font-size:16px!important}
 #topbar .nm{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topbar .rl{font-size:11px;font-weight:800;white-space:nowrap}
 #view{padding-top:8px}
+.pay-grp{font-size:12px;font-weight:800;color:#8e8e93;text-transform:uppercase;letter-spacing:.4px;margin:14px 0 6px}
+.pays2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pays2 .pay{padding:13px 6px;font-size:14px;display:flex;align-items:center;justify-content:center;min-height:48px}
+.btn.close-camp.soft{background:#fff;color:#b91c1c;border:2px solid #fecaca;box-shadow:none}
+.btn.close-camp.soft small{color:#94a3b8}
+.hdr .btn[data-act="export"].need{position:relative}
+.hdr .btn[data-act="export"].need::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid #fff;animation:needDot 1.4s ease-in-out infinite}
+@keyframes needDot{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+.photo-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#eef2ff;color:#1d4ed8;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1541,11 +1552,10 @@ function renderQuickSale(){
   if(!p) return closeModal();
   const total = (Number(p.price) || 0) * quickSaleQty;
   modal(`
-    <div class="sheet-h"><h2>Achat du produit</h2><button data-act="close" aria-label="Fermer" style="background:#dc2626;color:#fff;border:0;border-radius:10px;width:38px;height:38px;font-size:21px;font-weight:900">✕</button></div>
+    <div class="sheet-h"><h2>Vendre : ${esc(p.name)}</h2><button data-act="close" aria-label="Fermer">✕</button></div>
     <div style="text-align:center;padding:8px 0 18px">
       <div style="font-size:38px">${p.image ? `<img src="${p.image}" alt="${esc(p.name)}" style="width:72px;height:72px;object-fit:contain">` : '🥤'}</div>
-      <div style="font-size:18px;font-weight:700;margin-top:6px">${esc(p.name)}</div>
-      <div class="s">Prix unitaire : ${money(p.price)} · Stock : ${sellStock(p)}</div>
+      <div class="s" style="margin-top:6px">Prix unitaire : ${money(p.price)} · Stock : ${sellStock(p)}</div>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:10px 0 18px">
       <button class="btn" data-act="quickminus" style="font-size:22px;width:48px;height:48px;padding:0" ${quickSaleQty <= 1 ? 'disabled' : ''}>−</button>
@@ -1554,19 +1564,13 @@ function renderQuickSale(){
     </div>
     <div class="total-line" style="border-top:1px solid #eee"><span>Prix total</span><span style="color:#102b55">${money(total)}</span></div>
     <div style="font-size:13px;font-weight:700;color:#8e8e93;margin-top:12px">MOYEN DE PAIEMENT</div>
-    <div class="pays">
-      ${['Espèces','Wave','Crédit','Attente'].map(m => {
-        const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':m==='Attente'?'#7c3aed':'#15803d';
-        const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m==='Attente'?'⏳ En attente':m;
-        return `<button class="pay ${quickPayMethod === m ? 'on' : ''}" data-act="quickpay" data-id="${m}" style="border-color:${quickPayMethod===m?color:'#e5e5ea'};background:${quickPayMethod===m?color:'#fff'};color:${quickPayMethod===m?'#fff':color}">${label}</button>`;
-      }).join('')}
-    </div>
+    ${payGroupsHTML(quickPayMethod,'quickpay')}
     ${quickPayMethod === 'Wave' ? waveCheckoutHTML(total) : ''}
     ${quickPayMethod === 'Attente' ? tablePickerHTML() : ''}
     ${quickPayMethod === 'Crédit' ? `<div style="margin-top:10px"><input id="quick-credit-name" type="text" maxlength="60" placeholder="Nom du client qui doit (ex. Alex)" value="${esc(quickCreditName)}" style="width:100%;padding:10px 12px;border:1px solid #dc2626;border-radius:10px;font-size:16px;box-sizing:border-box"><div style="font-size:11px;color:#8e8e93;margin-top:4px">Nom du client à crédit</div></div>` : ''}
     <div style="display:flex;gap:9px;margin-top:18px">
-      <button class="btn full" data-act="quickquit" style="flex:1;padding:16px">Quitter</button>
-      <button class="btn primary full" data-act="quickvalidate" style="flex:2;padding:16px;font-size:17px">OK — Valider ${money(total)}</button>
+      <button class="btn full" data-act="quickquit" style="flex:1;padding:16px">Annuler</button>
+      <button class="btn primary full" data-act="quickvalidate" style="flex:2;padding:16px;font-size:17px">Valider — ${money(total)}</button>
     </div>
   `);
 }
@@ -1761,18 +1765,18 @@ function shopNameWaveHTML(name){
 function renderSell(){
   const d = new Date();
   return `
-    <div class="hdr"><h1 class="shop-name-wave" aria-label="${esc(db.settings.shopName)}">${shopNameWaveHTML(db.settings.shopName)}</h1><button class="btn sm" data-act="export">💾 Sauvegarder</button></div>
+    <div class="hdr"><h1 class="shop-name-wave" aria-label="${esc(db.settings.shopName)}">${shopNameWaveHTML(db.settings.shopName)}</h1><button class="btn sm${backupReminderDue()?' need':''}" data-act="export">💾 Sauvegarder</button></div>
     <div class="sub">${d.toLocaleDateString('fr-FR',{weekday:'long', day:'numeric', month:'long'})}</div>
     ${lowStockBoxHTML(true)}
     <section style="margin-top:18px">
       <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px">
         <button type="button" data-act="mixopen" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:14px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(16,43,85,.25)">
-          <span style="font-size:22px">📦</span>
-          <span style="flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.15">Casier mixte</span>
+          <span style="font-size:22px">🧾</span>
+          <span style="flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.15">Commande</span>
           <span style="font-size:18px;opacity:.9">›</span>
         </button>
         <button type="button" data-act="wavepay" id="wave-pay-btn" aria-label="Payer avec Wave : ouvrir le QR code" style="flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 12px;border:2px solid #08a9e6;border-radius:14px;background:#fff;color:#087fbd;font-weight:900;font-size:14px;line-height:1.1;white-space:nowrap">
-          <span>Payer 👉🏽 ici</span>
+          <span>Encaisser Wave</span>
           <img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:34px;height:34px;border-radius:50%;object-fit:cover">
         </button>
       </div>
@@ -2238,7 +2242,7 @@ function showOrderForBar(){
   if(!creditOrderFor && !tableOrderFor) return;
   b=document.createElement('div'); b.id='order-for-bar';
   b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9000;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:#15803d;color:#fff;font-size:13px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)';
-  b.innerHTML='<span style="flex:1;min-width:0;overflow-wrap:anywhere">'+(creditOrderFor?'＋ Commande pour '+esc(creditOrderFor)+' : touche un produit (ou le casier mixte) pour ajouter la commande':'＋ '+esc(tableLabel(tableOrderFor))+' : touche les produits à ajouter · ✕ pour terminer')+'</span><button type="button" id="order-for-x" aria-label="Annuler" style="border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:4px 9px;font-weight:900">✕</button>';
+  b.innerHTML='<span style="flex:1;min-width:0;overflow-wrap:anywhere">'+(creditOrderFor?'＋ Commande pour '+esc(creditOrderFor)+' : touche un produit (ou « Commande ») pour ajouter la commande':'＋ '+esc(tableLabel(tableOrderFor))+' : touche les produits à ajouter · ✕ pour terminer')+'</span><button type="button" id="order-for-x" aria-label="Annuler" style="border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:4px 9px;font-weight:900">✕</button>';
   document.body.appendChild(b);
   b.querySelector('#order-for-x').onclick=()=>{creditOrderFor='';cartCreditName='';tableOrderFor='';pendTable='';b.remove();};
 }
@@ -2576,6 +2580,7 @@ function backupBannerHTML(always){
   const last=meta.lastExport?new Date(meta.lastExport).getTime():0;
   const due=!last || Date.now()-last>24*3600*1000 || meta.exportPrompt;
   const snoozed=meta.snoozeUntil && Date.now()<new Date(meta.snoozeUntil).getTime();
+  if(!meta.exportPrompt) return '';
   if(!always && (!due || snoozed)) return '';
   if(always && due && snoozed) return '';
   const msg=meta.exportPrompt?'🎉 Campagne terminée : sauvegarde tes données dans un fichier.':(due?'⚠️ Pense à sauvegarder tes données dans un fichier.':'💾 Sauvegarde tes données dans un fichier.');
@@ -2882,8 +2887,12 @@ function showLockScreen(){
       const box=el.firstElementChild; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
     }
   };
-  ok.onclick=go;
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter') go();});
+  let okRect=null, okLast=0;
+  const fire=()=>{ if(Date.now()-okLast<500) return; okLast=Date.now(); go(); };
+  ok.addEventListener('pointerdown',()=>{ okRect=ok.getBoundingClientRect(); });
+  ok.addEventListener('pointerup',e=>{ const r=okRect||ok.getBoundingClientRect(); if(e.clientX>=r.left-10&&e.clientX<=r.right+10&&e.clientY>=r.top-10&&e.clientY<=r.bottom+10) fire(); });
+  ok.onclick=fire;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter') fire();});
   setTimeout(()=>inp.focus(),80);
   el.querySelector('#lock-forgot').onclick=()=>{
     const box=el.firstElementChild;
@@ -2948,7 +2957,7 @@ function openManagerAccount(back){
     <div style="margin:8px 0 12px;padding:9px 11px;border-radius:12px;font-size:13px;font-weight:800;${has?'background:#dcfce7;color:#15803d':'background:#f1f5f9;color:#475569'}">${has?'✅ Compte actif'+(db.settings.managerName?' : '+esc(db.settings.managerName):''):'Aucun compte gérant pour le moment'}</div>
     ${pinSet()?'':'<div style="margin-bottom:12px;padding:9px 11px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour utiliser un compte gérant, crée d’abord ton propre code PIN : c’est lui qui sépare ton accès de celui du gérant.</div>'}
     <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#15803d;text-transform:uppercase;margin:4px 0">Ce qu’il peut faire</div>
-    ${li('Vendre : espèces, Wave, crédit, casier mixte','✅')}${li('Prendre les commandes en attente par table et les encaisser','✅')}${li('Voir les ventes, les reçus et le bilan du jour','✅')}${li('Voir les créanciers, les appeler ou leur envoyer le SMS de rappel','✅')}
+    ${li('Vendre : espèces, Wave, crédit, commande','✅')}${li('Prendre les commandes en attente par table et les encaisser','✅')}${li('Voir les ventes, les reçus et le bilan du jour','✅')}${li('Voir les créanciers, les appeler ou leur envoyer le SMS de rappel','✅')}
     <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#b45309;text-transform:uppercase;margin:14px 0 2px">À toi de choisir</div>
     ${tg('mg-benefits','Voir les bénéfices','Rubrique Bénéfices visible')}${tg('mg-stats','Voir les statistiques','Rubrique Stats visible')}${tg('mg-credit','Encaisser les crédits','Règlement complet et acomptes')}${tg('mg-cancel','Annuler une vente','Supprimer une vente ou un produit d’une vente')}
     <div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#dc2626;text-transform:uppercase;margin:14px 0 4px">Ce qu’il ne peut jamais faire</div>
@@ -3073,8 +3082,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.34';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261225g'; /* identifiant technique de la version */
+const APP_VERSION = '3.37';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261225j'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -4362,15 +4371,16 @@ function openCampaignCardHTML(c){
   const vt=campaignRevenue(c), vs=Number(c.stockValue)||0, pr=vt-vs;
   const rem=campaignStockLines(c,'remaining'), lq=campaignLossQty(c), lv=campaignLossValue(c);
   const exhausted=rem.length===0;
-  const badge=act?['EN COURS','#dcfce7','#15803d']:(exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN COURS','#dcfce7','#15803d']);
+  const badge=exhausted?['STOCK ÉPUISÉ','#fef3c7','#b45309']:['EN COURS','#dcfce7','#15803d'];
   const tile=(l,sub,v,col)=>`<div class="stat" style="padding:10px 7px;min-width:0"><div class="lbl" style="font-size:11px">${l}${n}</div><div class="s" style="font-size:11px;line-height:1.25">${sub}</div><div style="font-size:clamp(11px,3.2vw,15px);font-weight:850;white-space:nowrap;${col?'color:'+col+';':''}margin-top:6px;overflow-wrap:anywhere">${money(v)}</div></div>`;
   const line=(l,v,col)=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #eef0f4;font-size:13px"><span style="color:#475569">${l}</span><b style="color:${col||'#142b45'};text-align:right;overflow-wrap:anywhere">${v}</b></div>`;
-  return `<div style="background:#fff;border:2px solid ${act||!exhausted?'#bbf7d0':'#fde68a'};border-radius:18px;padding:14px;margin-top:14px;box-shadow:0 3px 10px rgba(15,23,42,.06)">
+  return `<div style="background:#fff;border:2px solid ${exhausted?'#fde68a':'#bbf7d0'};border-radius:18px;padding:14px;margin-top:14px;box-shadow:0 3px 10px rgba(15,23,42,.06)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <b style="font-size:16px;color:#102b55">${act||!exhausted?'🟢':'🟡'} Campagne ${n}</b>
+      <b style="font-size:16px;color:#102b55">${exhausted?'🟡':'🟢'} Campagne ${n}</b>
       <span style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px;background:${badge[1]};color:${badge[2]}">${badge[0]}</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px">${tile('VT','Vente totale',vt)}${tile('VS','Valeur stock',vs)}${tile('B','Bénéfice',pr,pr>=0?'#16a34a':'#ef4444')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px">${tile('VT','Vente totale',vt)}${tile('VS','Valeur stock',vs)}${tile('B',exhausted?'Bénéfice':'Provisoire',pr,exhausted?(pr>=0?'#16a34a':'#ef4444'):'#64748b')}</div>
+    ${exhausted?`<div style="margin-top:10px;padding:9px 11px;border-radius:12px;background:#fffbeb;border:1.5px solid #fde68a;color:#92400e;font-size:13px;font-weight:800;line-height:1.35">✅ Stock épuisé : tu peux clôturer cette campagne. Son bénéfice sera ajouté à Ma Caisse.</div>`:`<div style="margin-top:8px;font-size:11px;font-weight:700;color:#94a3b8">Le bénéfice (B) est provisoire : il devient définitif à la clôture.</div>`}
     <div style="margin-top:8px">
       ${line('Date de début',new Date(c.startedAt||c.createdAt||Date.now()).toLocaleDateString('fr-FR'))}
       ${line('Produits disponibles',rem.length?rem.map(x=>esc(x.name)+' <span style="color:#15803d">'+x.q+'</span>').join('<br>'):'Stock épuisé')}
@@ -4382,7 +4392,9 @@ function openCampaignCardHTML(c){
 function closeButtonsHTML(){
   const list=closableCampaigns().slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
   if(!list.length) return '';
-  const btn=(c)=>`<button type="button" class="btn close-camp" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>en cours</small></button>`;
+  const done=c=>campaignStockLines(c,'remaining').length===0;
+  list.sort((a,b)=>(done(b)?1:0)-(done(a)?1:0)||new Date(a.createdAt||0)-new Date(b.createdAt||0));
+  const btn=(c)=>`<button type="button" class="btn close-camp${done(c)?'':' soft'}" data-act="closecampaignid" data-id="${esc(c.id)}">🏁 Clôturer la campagne ${campaignNum(c)}<small>${done(c)?'stock épuisé ✓':'en cours'}</small></button>`;
   if(list.length===1) return `<div style="margin-top:12px">${btn(list[0])}</div>`;
   if(list.length===2) return `<div class="two" style="margin-top:12px">${btn(list[0])}${btn(list[1])}</div>`;
   return `<div class="two" style="margin-top:12px">${btn(list[0])}<button type="button" class="btn close-camp" data-act="closecampaign">🏁 Clôturer…<small>choisir (${list.length} campagnes)</small></button></div>`;
@@ -4684,7 +4696,7 @@ function validateSale(){
 }
 
 /* =========================================================
-   CASIER MIXTE : plusieurs produits différents dans une même commande
+   COMMANDE : plusieurs produits différents dans une même commande
    ========================================================= */
 let mixQty = {}, mixPay = 'Espèces', mixCreditName = '';
 function mixProducts(){ return db.products.filter(p => p.forSale !== false); }
@@ -4694,13 +4706,16 @@ function mixItems(){
 }
 function mixTotal(){ return mixItems().reduce((s,i) => s + (Number(i.p.price)||0) * i.qty, 0); }
 function mixCount(){ return mixItems().reduce((s,i) => s + i.qty, 0); }
-function mixPaysHTML(){
-  return ['Espèces','Wave','Crédit','Attente'].map(m => {
-    const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':m==='Attente'?'#7c3aed':'#15803d';
-    const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m==='Attente'?'⏳ En attente':m;
-    return `<button class="pay ${mixPay === m ? 'on' : ''}" data-act="mixpay" data-id="${m}" style="border-color:${mixPay===m?color:'#e5e5ea'};background:${mixPay===m?color:'#fff'};color:${mixPay===m?'#fff':color}">${label}</button>`;
-  }).join('');
+function payBtnHTML(m,cur,act){
+  const color=m==='Wave'?'#1b75d0':m==='Crédit'?'#dc2626':m==='Attente'?'#7c3aed':'#15803d';
+  const label=m==='Wave'?`<img src="${WAVE_LOGO_IMAGE}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle">Wave`:m==='Attente'?'⏳ En attente':m==='Espèces'?'💵 Espèces':m==='Crédit'?'📒 Crédit':m;
+  return `<button class="pay ${cur===m?'on':''}" data-act="${act}" data-id="${m}" style="border-color:${cur===m?color:'#e5e5ea'};background:${cur===m?color:'#fff'};color:${cur===m?'#fff':color}">${label}</button>`;
 }
+function payGroupsHTML(cur,act){
+  const g=(t,ms)=>`<div class="pay-grp">${t}</div><div class="pays2">${ms.map(m=>payBtnHTML(m,cur,act)).join('')}</div>`;
+  return g('Payé maintenant',['Espèces','Wave'])+g('Payer plus tard',['Attente','Crédit']);
+}
+function mixPaysHTML(){ return payGroupsHTML(mixPay,'mixpay'); }
 function mixRenderPay(){
   const pays=document.getElementById('mx-pays'); if(pays) pays.innerHTML=mixPaysHTML();
   const cr=document.getElementById('mx-credit');
@@ -4725,8 +4740,8 @@ function mixRefresh(){
 function openMixedCase(reset){
   if(!activeCampaign()){ toast('Aucune campagne active. L’administrateur doit démarrer une nouvelle vente.'); return; }
   if(reset){ mixQty = {}; mixPay = creditOrderFor ? 'Crédit' : (tableOrderFor ? 'Attente' : 'Espèces'); mixCreditName = creditOrderFor || ''; pendTable = tableOrderFor || ''; }
-  const prods = mixProducts();
-  if(!prods.length){ toast('Aucun produit en vente'); return; }
+  const prods = mixProducts().filter(p => mixAvail(p) > 0);
+  if(!prods.length){ toast('Aucun produit disponible en stock'); return; }
   const rows = prods.map(p => {
     const avail = mixAvail(p);
     return `<div class="crow" style="${avail<=0?'opacity:.5':''}">
@@ -4743,11 +4758,11 @@ function openMixedCase(reset){
     </div>`;
   }).join('');
   modal(`
-    <div class="sheet-h"><h2>📦 Casier mixte</h2><button data-act="close">✕</button></div>
-    <div class="s" style="margin:0 0 6px">Choisis la quantité de chaque produit pour ce casier.</div>
+    <div class="sheet-h"><h2>🧾 Commande</h2><button data-act="close">✕</button></div>
+    <div class="s" style="margin:0 0 6px">Choisis la quantité de chaque produit.</div>
     ${rows}
     <div class="total-line"><span>Total <span id="mx-count" style="font-size:13px;font-weight:700;color:#8e8e93"></span></span><span id="mx-total"></span></div>
-    <div class="pays" id="mx-pays"></div>
+    <div id="mx-pays"></div>
     <div id="mx-wave"></div>
     <div id="mx-credit"></div>
     <button id="mx-btn" class="btn primary full" data-act="mixvalidate" style="margin-top:16px;padding:16px;font-size:17px"></button>
@@ -4807,7 +4822,7 @@ function validateMixedCase(){
   closeModal();
   render();
   const recap = sale.items.map(i => `<div class="crow"><div class="grow"><div class="t">${i.qty}x ${esc(i.name)}</div><div class="s">${money(i.price)} l’unité</div></div><div class="lsum">${money(i.price * i.qty)}</div></div>`).join('');
-  modal(`<div class="sheet-h"><h2>✅ Casier mixte validé</h2><button data-act="close">✕</button></div><div class="s" style="margin:4px 0 10px;font-weight:800;color:${sale.payment==='Crédit'?'#b45309':'#15803d'}">Moyen de paiement : ${esc(sale.payment)}${sale.payment==='Crédit'?' · En attente de règlement':''}</div>${recap}<div class="total-line"><span>${sale.payment==='Crédit'?'Total à régler':'Total payé'}</span><span>${money(sale.total)}</span></div><button class="btn primary full" data-act="close">Terminer</button>`);
+  modal(`<div class="sheet-h"><h2>✅ Commande validée</h2><button data-act="close">✕</button></div><div class="s" style="margin:4px 0 10px;font-weight:800;color:${sale.payment==='Crédit'?'#b45309':'#15803d'}">Moyen de paiement : ${esc(sale.payment)}${sale.payment==='Crédit'?' · En attente de règlement':''}</div>${recap}<div class="total-line"><span>${sale.payment==='Crédit'?'Total à régler':'Total payé'}</span><span>${money(sale.total)}</span></div><button class="btn primary full" data-act="close">Terminer</button>`);
 }
 
 function originalProductBottleCount(p){
@@ -4854,7 +4869,9 @@ function openProductForm(id){
       <input id="f-name" value="${esc(p.name)}" placeholder="Ex : Coca-Cola 33cl">
     </label>
     <label>Photo du produit (galerie du téléphone)
-      <input id="f-image" type="file" accept="image/*">
+      <span class="photo-btn">📷 Choisir une photo</span>
+      <input id="f-image" type="file" accept="image/*" style="display:none" onchange="var n=document.getElementById('f-image-name');if(n)n.textContent=this.files&&this.files[0]?'✓ '+this.files[0].name:''">
+      <span id="f-image-name" style="display:block;font-size:12px;font-weight:700;color:#15803d;margin-top:4px;text-align:center"></span>
     </label>
     <div id="product-image-preview" style="margin:8px 0;min-height:58px;display:flex;align-items:center;gap:12px">${p.image ? `<img src="${p.image}" style="width:64px;height:64px;object-fit:contain;border-radius:10px">` : '<span class="s">Aucune photo sélectionnée</span>'}</div>
     <button type="button" class="btn sm" data-act="clearproductimage">Retirer la photo</button>
