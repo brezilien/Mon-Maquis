@@ -6,11 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Boissons">
+<meta name="apple-mobile-web-app-title" content="Mon Maquis">
 <meta name="theme-color" content="#102b55">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Gestion Boissons — Administrateur</title>
+<meta name="description" content="Mon Maquis — gestion locale des ventes, stocks, campagnes, crédits et bénéfices.">
+<meta name="color-scheme" content="dark">
+<title>Mon Maquis — Gestion commerciale</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -935,6 +937,58 @@ input,select,textarea{font-size:16px!important}
 .photo-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#eef2ff;color:#1d4ed8;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px}
 .close-one{display:flex;justify-content:center;margin-top:14px}.close-one .btn.close-camp{width:auto;min-width:200px;max-width:240px;padding:10px 18px;font-size:14px}
 #vx .vx-hrow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;line-height:1}#vx .vx-ht{flex:1 1 auto;min-width:0;white-space:nowrap;letter-spacing:.2px;line-height:1}#vx .vx-hb{display:flex;flex:0 0 auto;gap:5px;align-items:center}#vx .vx-hb button{line-height:1;display:inline-flex;align-items:center;height:30px;box-sizing:border-box;padding:0 10px!important}@media(max-width:375px){#vx .vx-pre{display:none}}@media(max-width:360px){#vx .vx-ht{font-size:11px}#vx .vx-hb button{padding:0 8px!important;font-size:11px!important}}
+
+
+/* =========================================================
+   MON MAQUIS — MODERNISATION VISUELLE CONSOLIDÉE
+   Palette : bleu nuit / orange / vert validation.
+   ========================================================= */
+:root{color-scheme:dark;--mm-bg:#07182d;--mm-surface:#102b4b;--mm-surface-2:#15375d;--mm-line:#294968;--mm-text:#edf4ff;--mm-muted:#a9bfd8;--mm-orange:#f97316;--mm-green:#059669;--mm-red:#ef4444}
+html,body{background:var(--mm-bg)!important;color:var(--mm-text)!important;min-height:100%;}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif!important;line-height:1.45;}
+#view{max-width:760px!important;padding:10px 14px calc(104px + env(safe-area-inset-bottom))!important;color:var(--mm-text)!important;}
+#topbar{max-width:760px!important;padding-left:14px!important;padding-right:14px!important;}
+#topbar button{background:var(--mm-surface)!important;border:1px solid var(--mm-line)!important;color:var(--mm-text)!important;box-shadow:0 5px 18px rgba(0,0,0,.18)!important;}
+.hdr{background:linear-gradient(115deg,#f97316,#ea580c)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:17px!important;box-shadow:0 8px 24px rgba(249,115,22,.18)!important;padding:13px 14px!important;}
+.hdr h1{font-size:clamp(20px,5vw,26px)!important;letter-spacing:-.55px!important;}
+.sub,.s,.pay-grp{color:var(--mm-muted)!important;}
+#tabbar{background:rgba(10,34,60,.97)!important;border-top:1px solid #294968!important;box-shadow:0 -8px 28px rgba(0,0,0,.28)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding-bottom:env(safe-area-inset-bottom)!important;}
+#tabbar button{color:#a9bfd8!important;font-weight:750!important;min-height:58px!important;}
+#tabbar button.active{color:#fff!important;background:rgba(249,115,22,.16)!important;}
+#tabbar button.active .ti{filter:drop-shadow(0 2px 5px rgba(249,115,22,.45));}
+.search,input:not([type="checkbox"]):not([type="radio"]),select,textarea{accent-color:var(--mm-orange);}
+.search{background:#153452!important;color:#f3f7ff!important;border:1px solid #315473!important;border-radius:13px!important;}
+.search::placeholder{color:#9bb2ca!important;}
+#view .stat,#view .stats>div,#view .summary-cell,#view .stock-value-list,#view .sale-history-card,#view .old-campaign-card,#view .old-sales-group,#view .new-sale-panel,#view .products-list .row,#view .sale-item,#view .list>div{border-color:var(--mm-line)!important;}
+#view .stat,#view .summary-cell,#view .sale-history-card,#view .old-campaign-card,#view .old-sales-group,#view .new-sale-panel{background:linear-gradient(145deg,#102b4b,#0c2340)!important;color:var(--mm-text)!important;box-shadow:0 5px 16px rgba(0,0,0,.16)!important;}
+#view .products-list .row{background:#102b4b!important;color:var(--mm-text)!important;border-radius:13px!important;margin:7px 0!important;padding:10px!important;}
+#view .products-list .row .nm,#view .products-list .row .pname,#view .products-list .row .val{color:var(--mm-text)!important;}
+#view .products-list .row .s,#view .products-list .row .sub{color:var(--mm-muted)!important;}
+#view .empty{background:#102b4b!important;color:var(--mm-muted)!important;border:1px dashed #42617f!important;border-radius:14px!important;padding:18px!important;}
+#view .btn{border-radius:12px!important;font-weight:800!important;transition:transform .14s ease,filter .14s ease,box-shadow .14s ease;}
+#view .btn.primary,#view button.primary{background:linear-gradient(135deg,#f97316,#ea580c)!important;color:#fff!important;border:0!important;box-shadow:0 5px 14px rgba(249,115,22,.2)!important;}
+#view .btn.emerald,#view .btn.green,#view button[data-act*="confirm"],#view button[data-act*="validate"]{border-radius:12px!important;}
+#view button:focus-visible,#tabbar button:focus-visible,#topbar button:focus-visible{outline:3px solid #fdba74!important;outline-offset:2px!important;}
+#view button:active,#tabbar button:active{transform:scale(.985);}
+#modal .backdrop,.backdrop{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);}
+#modal .modalbody,.modalbody{border:1px solid var(--mm-line)!important;border-radius:20px!important;box-shadow:0 22px 65px rgba(0,0,0,.42)!important;}
+#toast{border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 12px 30px rgba(0,0,0,.35)!important;}
+@media(max-width:390px){#view{padding-left:11px!important;padding-right:11px!important}.hdr{padding:11px!important}.hdr h1{font-size:20px!important}#tabbar button{font-size:10px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Harmonisation des composants de suivi (campagnes, ventes, crédits et indicateurs). */
+#view .vx-sale,#view .vx-camp,#view .vx-tile,#view .vx-done,#view .vx-credit,#view .vx-prod,#view .vx-items,#view .vx-camp-body,#view .vx-sale-top,#view .vx-crow,#view .vx-hrow,#view .vx-item,#view .vx-empty{
+  border-color:#294968!important;
+}
+#view .vx-sale,#view .vx-camp,#view .vx-tile,#view .vx-done,#view .vx-prod,#view .vx-items,#view .vx-camp-body{
+  background:linear-gradient(145deg,#102b4b,#0b213c)!important;color:#edf4ff!important;
+}
+#view .vx-h,#view .vx-ht,#view .vx-sub,#view .vx-time,#view .vx-ts,#view .vx-pn,#view .vx-stk,#view .vx-pp,#view .vx-tv{color:#b5c9df!important;}
+#view .vx-cbtn{min-height:42px!important;border-radius:11px!important;font-weight:850!important;}
+#view .stock-value-list,#view .stats{color:#edf4ff!important;}
+#view .stat{border-radius:15px!important;}
+
 </style>
 </head>
 <body>
@@ -989,23 +1043,20 @@ function loadDB(){
     if(raw){
       hadLocal = true;
       const d = JSON.parse(raw);
-      d.settings = d.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-      d.products = d.products || [];
-      d.sales = d.sales || [];
+      if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Base locale invalide');
+      d.settings = d.settings || {shopName:'Mon Maquis', currency:'FCFA'};
+      for(const k of ['products','sales','campaigns','cycles','expenses','losses','pendingOrders','withdrawals','retainedBenefits','audit','auditLog']){
+        if(!Array.isArray(d[k])) d[k]=[];
+      }
       return d;
     }
   }catch(e){ console.warn('Lecture impossible', e); }
-  // Données de démonstration au premier lancement
+  // Installation vide : ne jamais inventer de ventes ou de stock de démonstration.
+  // La récupération IndexedDB existante est ensuite tentée avant toute utilisation.
   return {
-    settings:{ shopName:'Ma Boutique', currency:'FCFA' },
-    products:[
-      {id:uid(), name:'Coca-Cola 33cl', emoji:'🥤', price:500, cost:300, stock:24},
-      {id:uid(), name:'Bière 65cl',     emoji:'🍺', price:1000, cost:650, stock:18},
-      {id:uid(), name:'Eau minérale',   emoji:'💧', price:300, cost:150, stock:40},
-      {id:uid(), name:'Jus d\'orange',  emoji:'🍊', price:700, cost:450, stock:12},
-      {id:uid(), name:'Red Bull',       emoji:'⚡', price:1500, cost:1000, stock:8}
-    ],
-    sales:[]
+    settings:{ shopName:'Mon Maquis', currency:'FCFA' },
+    products:[], sales:[], campaigns:[], cycles:[], expenses:[], losses:[],
+    pendingOrders:[], withdrawals:[], retainedBenefits:[], audit:[], auditLog:[]
   };
 }
 function stockValueForProducts(products){
@@ -5440,7 +5491,7 @@ async function exportData(){
     try{
       const file = new File([data], name, {type:'application/json'});
       if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file], title:'Sauvegarde Gestion Boissons'});
+        await navigator.share({files:[file], title:'Sauvegarde Mon Maquis'});
         markExported();
         return;
       }
@@ -5465,7 +5516,7 @@ function showExportSheet(data, name){
     try{
       const file = new File([data], name, {type:'application/json'});
       if(navigator.share){
-        await navigator.share(navigator.canShare && navigator.canShare({files:[file]}) ? {files:[file], title:'Sauvegarde Gestion Boissons'} : {title:name, text:data});
+        await navigator.share(navigator.canShare && navigator.canShare({files:[file]}) ? {files:[file], title:'Sauvegarde Mon Maquis'} : {title:name, text:data});
         ov.remove(); markExported();
       }else toast('Partage indisponible : utilise Télécharger');
     }catch(e){ if(!e || e.name!=='AbortError') toast('Partage impossible : utilise Télécharger'); }
@@ -5520,26 +5571,60 @@ function restoreImportView(){
   }));
 }
 
+/* Contrôle minimal strict : on refuse les fichiers incomplets ou mal formés avant toute modification. */
+function validateBackupObject(d){
+  if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Sauvegarde illisible');
+  if(!Array.isArray(d.products) || !Array.isArray(d.sales)) throw new Error('Produits ou ventes absents');
+  const arrays=['campaigns','expenses','losses','withdrawals','pendingOrders','auditLog'];
+  for(const k of arrays) if(d[k]!==undefined && !Array.isArray(d[k])) throw new Error('Rubrique invalide : '+k);
+  for(const p of d.products){
+    if(!p || typeof p!=='object' || !p.id || typeof p.name!=='string') throw new Error('Produit invalide');
+    if(p.stock!==undefined && (!Number.isFinite(Number(p.stock)) || Number(p.stock)<0)) throw new Error('Stock produit invalide');
+  }
+  for(const sale of d.sales){
+    if(!sale || typeof sale!=='object' || !Array.isArray(sale.items)) throw new Error('Vente invalide');
+    if(sale.total!==undefined && (!Number.isFinite(Number(sale.total)) || Number(sale.total)<0)) throw new Error('Total de vente invalide');
+    for(const it of sale.items){
+      if(!it || !Number.isFinite(Number(it.qty)) || Number(it.qty)<0) throw new Error('Article de vente invalide');
+    }
+  }
+  return d;
+}
+/* Avant remplacement : copie exacte de l'état actuel dans IndexedDB. Si cette copie échoue, on annule l'import. */
+async function protectBeforeImport(){
+  const raw=JSON.stringify(db);
+  const key='preimport_'+new Date().toISOString().replace(/[:.]/g,'-');
+  const store=await idbOpen();
+  await new Promise((resolve,reject)=>{
+    const tx=store.transaction('kv','readwrite');
+    tx.objectStore('kv').put(raw,key);
+    tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error('Sauvegarde de sécurité impossible'));
+    tx.onabort=()=>reject(tx.error||new Error('Sauvegarde de sécurité annulée'));
+  });
+  try{ localStorage.setItem('mm_'+key,raw); }catch(e){}
+  return key;
+}
+async function applyImportedBackup(d){
+  const keepPin=pinStash();
+  await protectBeforeImport();
+  db=d;
+  db.settings=db.settings||{shopName:'Ma Boutique',currency:'FCFA'};
+  db.products=Array.isArray(db.products)?db.products:[];
+  db.sales=Array.isArray(db.sales)?db.sales:[];
+  db.expenses=Array.isArray(db.expenses)?db.expenses:[];
+  db.campaigns=Array.isArray(db.campaigns)?db.campaigns:[];
+  pinRestore(keepPin); refreshDerived(); saveDB();
+  restoreImportView(); toast('✅ Sauvegarde restaurée — copie précédente conservée');
+}
 function importFromText(text){
   try{
-    const d = JSON.parse(text);
-    if(!d.products || !d.sales) throw new Error('Format invalide');
-    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
-      const keepPin = pinStash();
-      db = d;
-      db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-      db.products = Array.isArray(db.products) ? db.products : [];
-      db.sales = Array.isArray(db.sales) ? db.sales : [];
-      db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
-      db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
-      pinRestore(keepPin); refreshDerived();
-      saveDB();
-      restoreImportView();
-      toast('✅ Sauvegarde restaurée');
+    if(typeof text!=='string' || !text.trim()) throw new Error('Fichier vide');
+    const d=validateBackupObject(JSON.parse(text));
+    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ? Une copie de sécurité de l’état actuel sera créée avant le remplacement.', async()=>{
+      try{ await applyImportedBackup(d); }
+      catch(err){ console.error(err); toast('❌ Import annulé : sauvegarde de sécurité impossible'); }
     }, 'Remplacer');
-  }catch(err){
-    toast('❌ Fichier invalide');
-  }
+  }catch(err){ console.warn('Import refusé',err); toast('❌ Sauvegarde invalide ou incomplète'); }
 }
 function openPasteImport(){
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Coller une sauvegarde</div>
@@ -5549,28 +5634,11 @@ function openPasteImport(){
   ov.querySelector('#credit-confirm-ok').onclick=()=>{ const t=ov.querySelector('#paste-box').value.trim(); if(!t) return; ov.remove(); importFromText(t); };
 }
 function importData(file){
-  const reader = new FileReader();
-  reader.onload = e => {
-    try{
-      const d = JSON.parse(e.target.result);
-      if(!d.products || !d.sales) throw new Error('Format invalide');
-      askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
-        const keepPin = pinStash();
-        db = d;
-        db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-        db.products = Array.isArray(db.products) ? db.products : [];
-        db.sales = Array.isArray(db.sales) ? db.sales : [];
-        db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
-        db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
-        pinRestore(keepPin); refreshDerived();
-        saveDB();
-        restoreImportView();
-        toast('✅ Sauvegarde restaurée');
-      }, 'Remplacer');
-    }catch(err){
-      toast('❌ Fichier invalide');
-    }
-  };
+  if(!file) return;
+  if(file.size>25*1024*1024){ toast('❌ Fichier trop volumineux (maximum 25 Mo)'); return; }
+  const reader=new FileReader();
+  reader.onerror=()=>toast('❌ Lecture du fichier impossible');
+  reader.onload=e=>importFromText(String(e.target.result||''));
   reader.readAsText(file);
 }
 
