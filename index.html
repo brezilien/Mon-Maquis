@@ -1262,8 +1262,26 @@ function campaignExpenses(c){return (db.expenses||[]).filter(e=>c && String(e.ca
 /* Vente totale (VT) = ventes de la campagne (les dépenses ne la réduisent PAS) */
 function campaignRevenue(c){return campaignGrossRevenue(c);}
 function saleRatio(s,c){const t=Number(s.total)||0; return t>0?Math.min(1,saleShareFor(s,c)/t):1;}
-function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+creditRemaining(s)*saleRatio(s,c),0);}
-function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+saleShareFor(s,c)-creditRemaining(s)*saleRatio(s,c),0);}
+/* Vente à crédit répartie sur plusieurs campagnes : l'argent déjà payé règle d'abord la campagne la plus ancienne
+   (comme les règlements des clients). Les montants restent ainsi des sommes de vrais prix, sans centimes bizarres (ex. 19.111). */
+function salePendingFor(s,c){
+  const rem=creditRemaining(s); if(rem<=0) return 0;
+  const items=Array.isArray(s.items)?s.items:[];
+  const share={};
+  items.forEach(i=>{ const k=String((i&&i.campaignId)||s.campaignId||''); share[k]=(share[k]||0)+(Number(i&&i.price)||0)*(Number(i&&i.qty)||0); });
+  const keys=Object.keys(share);
+  if(keys.length<=1) return String(keys[0]||s.campaignId||'')===String(c.id)?rem:0;
+  const order=(db.campaigns||[]).map(x=>String(x.id));
+  keys.sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); return (ia<0?9999:ia)-(ib<0?9999:ib); });
+  let paid=Math.max(0,(Number(s.total)||0)-rem);
+  for(const k of keys){
+    const part=Math.min(share[k],paid); paid-=part;
+    if(k===String(c.id)) return Math.max(0,share[k]-part);
+  }
+  return 0;
+}
+function campaignPendingCredit(c){return campaignSales(c).reduce((sum,s)=>sum+salePendingFor(s,c),0);}
+function campaignCollectedRevenue(c){return campaignSales(c).reduce((sum,s)=>sum+saleShareFor(s,c)-salePendingFor(s,c),0);}
 /* Bénéfice affiché : VT − VS pendant la campagne (les dépenses ne le font pas bouger) ;
    une fois la campagne terminée, les dépenses sont déduites. */
 function campaignProfit(c){return campaignRevenue(c)-(Number(c.stockValue)||0)-(c.status==='closed'?campaignExpenses(c):0);}
@@ -3160,8 +3178,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.43';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261227a'; /* identifiant technique de la version */
+const APP_VERSION = '3.44';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261227b'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
