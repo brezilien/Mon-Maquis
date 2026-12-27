@@ -6,11 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Boissons">
+<meta name="apple-mobile-web-app-title" content="Mon Maquis">
 <meta name="theme-color" content="#102b55">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Gestion Boissons — Administrateur</title>
+<meta name="description" content="Mon Maquis — gestion locale des ventes, stocks, campagnes, crédits et bénéfices.">
+<title>Mon Maquis — Gestion commerciale</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -968,6 +969,7 @@ let cartCreditName = '';
 let searchTerm = '';
 let productSearchTerm = '';
 let hadLocal = false;
+let bootHold = false; /* vrai tant que la copie de secours n'est pas lue : aucune écriture ne doit l'écraser */
 let pendingConfirm = null;
 let importViewSnapshot = null;
 let quickSaleId = null;
@@ -989,23 +991,20 @@ function loadDB(){
     if(raw){
       hadLocal = true;
       const d = JSON.parse(raw);
-      d.settings = d.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-      d.products = d.products || [];
-      d.sales = d.sales || [];
+      if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Base locale invalide');
+      d.settings = d.settings || {shopName:'Mon Maquis', currency:'FCFA'};
+      for(const k of ['products','sales','campaigns','expenses','losses','pendingOrders','withdrawals','retainedBenefits']){
+        if(!Array.isArray(d[k])) d[k]=[];
+      }
       return d;
     }
   }catch(e){ console.warn('Lecture impossible', e); }
-  // Données de démonstration au premier lancement
+  bootHold = true;
+  // Première installation : boutique vide (jamais de ventes ou de stock inventés).
+  // Si une copie existe dans IndexedDB, elle est récupérée avant tout usage (écran « Chargement »).
   return {
-    settings:{ shopName:'Ma Boutique', currency:'FCFA' },
-    products:[
-      {id:uid(), name:'Coca-Cola 33cl', emoji:'🥤', price:500, cost:300, stock:24},
-      {id:uid(), name:'Bière 65cl',     emoji:'🍺', price:1000, cost:650, stock:18},
-      {id:uid(), name:'Eau minérale',   emoji:'💧', price:300, cost:150, stock:40},
-      {id:uid(), name:'Jus d\'orange',  emoji:'🍊', price:700, cost:450, stock:12},
-      {id:uid(), name:'Red Bull',       emoji:'⚡', price:1500, cost:1000, stock:8}
-    ],
-    sales:[]
+    settings:{ shopName:'Mon Maquis', currency:'FCFA' },
+    products:[], sales:[], campaigns:[], expenses:[], losses:[], pendingOrders:[], withdrawals:[], retainedBenefits:[]
   };
 }
 function stockValueForProducts(products){
@@ -1425,6 +1424,7 @@ function startNewCampaign(){
 
 /* Sauvegarde automatique à chaque action : localStorage + copie IndexedDB */
 function saveDB(){
+  if(bootHold) return;
   db.meta = db.meta || {};
   db.meta.savedAt = new Date().toISOString();
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
@@ -1457,6 +1457,9 @@ function idbLoad(){
     r.onerror = () => res(null);
   })).catch(() => null);
 }
+/* Anti double validation : un même geste répété dans l'instant (double appui) n'est exécuté qu'une fois. */
+const _onceAt={};
+function onceGuard(key,ms){ const n=Date.now(); if(_onceAt[key] && n-_onceAt[key]<(ms||1200)) return false; _onceAt[key]=n; return true; }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function esc(s){
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1578,6 +1581,7 @@ function renderQuickSale(){
 }
 
 function validateQuickSale(){
+  if(!onceGuard('qs')) return;
   if(quickSaleDone) return;
   const campaign=activeCampaign();
   if(!campaign){toast('Aucune campagne active');return;}
@@ -2009,6 +2013,7 @@ function bindPayMode(ov){
   return ()=>m;
 }
 function confirmDebtorPayAll(key){
+  if(!onceGuard('dpa'+key,2500)) return;
   const list=debtorOpenSales(key); if(!list.length) return;
   const total=list.reduce((n,x)=>n+creditRemaining(x),0);
   const name=(list[0].debtorName||'').trim()||'Client sans nom';
@@ -3155,8 +3160,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.42';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261226e'; /* identifiant technique de la version */
+const APP_VERSION = '3.43';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261227a'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -3886,41 +3891,6 @@ function saveCampaignBenefit(){
   db.audit.unshift({id:uid(),type:'Bénéfice conservé',detail:'Bénéfice '+seq+' · '+money(amount),date:new Date().toISOString()});
   saveDB();openBenefitBox();toast('Bénéfice ajouté à Ma Caisse');
 }
-function initializeFirstCampaignBenefit(){
-  db.campaigns=Array.isArray(db.campaigns)?db.campaigns:[];
-  db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
-  const first=(db.campaigns||[]).slice().sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0))[0];
-  if(!first || first.status!=='closed' || db.retainedBenefits.some(b=>String(b.campaignId||'')===String(first.id))) return;
-  const amount=campaignNetProfit(first);
-  if(amount<=0) return;
-  db.retainedBenefits.push({id:uid(),name:'Bénéfice 1',amount,date:first.closedAt||first.createdAt||new Date().toISOString(),campaignId:first.id,campaignName:first.name||'Campagne initiale'});
-  db.audit=db.audit||[];
-  db.audit.unshift({id:uid(),type:'Bénéfice conservé',detail:'Bénéfice 1 de la campagne initiale · '+money(amount),date:new Date().toISOString()});
-  saveDB();
-}
-function openBenefitBox(){
-  refreshDerived();
-  db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
-  const total=db.retainedBenefits.reduce((n,b)=>n+(Number(b.amount)||0),0);
-  const rows=db.retainedBenefits.map(b=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #eef0f4"><span><b>${esc(b.name||'Bénéfice conservé')}</b><span class="s" style="display:block">${new Date(b.date).toLocaleDateString('fr-FR')}</span></span><b style="color:#15803d;white-space:nowrap">${money(b.amount)}</b></div>`).join('');
-  modal(`<div class="sheet-h"><h2>💰 Ma Caisse</h2><button data-act="close">✕</button></div>
-    <div class="stat"><div class="lbl">Total des bénéfices conservés</div><div class="val" style="color:#16a34a">${money(total)}</div></div>
-    ${rows?`<div style="margin-top:10px">${rows}</div>`:'<div class="s" style="margin-top:10px">Aucun bénéfice conservé pour le moment.</div>'}
-    <button class="btn primary full" data-act="savecampaignbenefit" style="margin-top:12px">＋ Ajouter le bénéfice de la campagne</button>`);
-}
-function saveCampaignBenefit(){
-  const c=activeCampaign();
-  if(!c){toast('Aucune campagne en cours');return;}
-  const amount=campaignNetProfit(c);
-  if(amount<=0){toast('Le bénéfice de cette campagne doit être positif');return;}
-  db.retainedBenefits=Array.isArray(db.retainedBenefits)?db.retainedBenefits:[];
-  if(db.retainedBenefits.some(b=>String(b.campaignId||'')===String(c.id))){toast('Le bénéfice de cette campagne est déjà conservé');return;}
-  const seq=db.retainedBenefits.length+1;
-  db.retainedBenefits.unshift({id:uid(),name:'Bénéfice '+seq,amount,date:new Date().toISOString(),campaignId:c.id,campaignName:c.name||'Campagne en cours'});
-  db.audit=db.audit||[];
-  db.audit.unshift({id:uid(),type:'Bénéfice conservé',detail:'Bénéfice '+seq+' · '+money(amount),date:new Date().toISOString()});
-  saveDB();openBenefitBox();toast('Bénéfice ajouté à Ma Caisse');
-}
 function openCashClose(){
   const day=new Date().toISOString().slice(0,10), all=db.sales||[];
   const todaySales=all.filter(s=>(s.date||'').slice(0,10)===day);
@@ -4366,7 +4336,7 @@ function showCloseRecap(id){
   modal(`<div class="sheet-h"><h2>Clôturer cette campagne ?</h2><button data-act="close">✕</button></div>
     <div style="font-size:13px;font-weight:800;color:#102b55;margin-bottom:4px">${esc(campaignLabel(c))}</div>
     ${li('Casiers rechargés',fmtCrates(r.crates))}${li('Bouteilles vendues',r.sold)}${li('Bouteilles restantes',r.remaining+(rest?'<br><span style="font-size:11px;font-weight:700;color:#64748b">'+rest+'</span>':''))}
-    ${li('Total des ventes (VT)',money(r.vt))}${li('Total du stock acheté (VS)',money(r.vs))}${li('Dépenses enregistrées',money(r.exp),'#dc2626')}
+    ${li('Bouteilles au départ',(c.openingStock||[]).reduce((q,e)=>q+(Number(e.quantity)||0),0))}${li('Total des ventes (VT)',money(r.vt))}${li('Argent déjà encaissé',money(campaignCollectedRevenue(c)),'#15803d')}${campaignPendingCredit(c)>0.5?li('Crédits encore en attente',money(campaignPendingCredit(c)),'#b45309'):''}${li('Total du stock acheté (VS)',money(r.vs))}${li('Dépenses enregistrées',money(r.exp),'#dc2626')}
     ${r.lossQty>0?li('Pertes (déjà dans le bénéfice)',r.lossQty+' bouteille'+(r.lossQty>1?'s':'')+' · '+money(r.lossValue),'#dc2626'):''}
     ${campaignWithdrawn(c)>0?li('Capital réinvesti (ravitaillement)',money(campaignWithdrawn(c)),'#b45309')+li('Reste en caisse',money(campaignCash(c)),campaignCash(c)<0?'#dc2626':'#15803d'):''}
     <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;margin-top:8px;border-radius:12px;background:${r.profit>=0?'#ecfdf5':'#fef2f2'};border:1px solid ${r.profit>=0?'#bbf7d0':'#fecaca'}"><span style="font-weight:800">Bénéfice (VT − VS − dépenses)</span><b style="color:${r.profit>=0?'#15803d':'#dc2626'}">${money(r.profit)}</b></div>
@@ -4374,6 +4344,7 @@ function showCloseRecap(id){
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-act="close" style="flex:1;padding:13px;font-weight:800">Annuler</button><button class="btn primary" data-act="confirmclosecampaign" data-id="${esc(c.id)}" style="flex:1.4;padding:13px;font-weight:900;background:#dc2626;border-color:#dc2626">Confirmer la clôture</button></div>`);
 }
 function confirmCloseCampaign(id){
+  if(!onceGuard('cc'+id,2500)) return;
   const c=(db.campaigns||[]).find(x=>String(x.id)===String(id));
   if(!c||c.closing||(c.status!=='active'&&c.status!=='queued')){ closeModal(); toast('Cette campagne est déjà clôturée'); return; }
   if(pendingBlocksClosing(c)){ closeModal(); toast('Encaisse ou annule d’abord les commandes en cours de règlement'); return; }
@@ -4736,6 +4707,7 @@ function openCart(){
 }
 
 function validateSale(){
+  if(!onceGuard('vs')) return;
   const items = cartItems();
   if(!items.length) return;
   if(payMethod === 'Crédit' && !cartCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('cart-credit-name')?.focus(); return; }
@@ -4852,6 +4824,7 @@ function mixChange(id, delta){
   mixRefresh();
 }
 function validateMixedCase(){
+  if(!onceGuard('vm')) return;
   const items = mixItems();
   if(!items.length){ toast('Choisis au moins un produit'); return; }
   if(mixPay === 'Crédit' && !mixCreditName.trim()){ toast('Saisis le nom du client qui doit'); document.getElementById('mix-credit-name')?.focus(); return; }
@@ -5497,26 +5470,50 @@ function restoreImportView(){
   }));
 }
 
+/* Contrôle strict : on refuse les fichiers incomplets ou mal formés avant toute modification. */
+function validateBackupObject(d){
+  if(!d || typeof d!=='object' || Array.isArray(d)) throw new Error('Sauvegarde illisible');
+  if(!Array.isArray(d.products) || !Array.isArray(d.sales)) throw new Error('Produits ou ventes absents');
+  for(const k of ['campaigns','expenses','losses','withdrawals','pendingOrders','retainedBenefits']) if(d[k]!==undefined && !Array.isArray(d[k])) throw new Error('Rubrique invalide : '+k);
+  for(const p of d.products){ if(!p || typeof p!=='object' || !p.id || typeof p.name!=='string') throw new Error('Produit invalide'); }
+  for(const sale of d.sales){
+    if(!sale || typeof sale!=='object' || !Array.isArray(sale.items)) throw new Error('Vente invalide');
+    for(const it of sale.items){ if(!it || !Number.isFinite(Number(it.qty))) throw new Error('Article de vente invalide'); }
+  }
+  return d;
+}
+/* Avant remplacement : copie exacte de l'état actuel dans IndexedDB (les 3 dernières sont gardées). Si elle échoue, l'import est annulé. */
+async function protectBeforeImport(){
+  const raw=JSON.stringify(db);
+  const key='preimport_'+new Date().toISOString().replace(/[:.]/g,'-');
+  const store=await idbOpen();
+  await new Promise((resolve,reject)=>{
+    const tx=store.transaction('kv','readwrite'); const os=tx.objectStore('kv');
+    os.put(raw,key);
+    const kr=os.getAllKeys();
+    kr.onsuccess=()=>{ const old=(kr.result||[]).filter(k=>String(k).startsWith('preimport_')).sort(); while(old.length>3) os.delete(old.shift()); };
+    tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error('Copie de sécurité impossible')); tx.onabort=()=>reject(tx.error||new Error('Copie de sécurité annulée'));
+  });
+  return key;
+}
+async function applyImportedBackup(d){
+  const keepPin=pinStash();
+  await protectBeforeImport();
+  db=d;
+  db.settings=db.settings||{shopName:'Mon Maquis',currency:'FCFA'};
+  for(const k of ['products','sales','expenses','campaigns']) db[k]=Array.isArray(db[k])?db[k]:[];
+  pinRestore(keepPin); refreshDerived(); saveDB();
+  restoreImportView(); toast('✅ Sauvegarde restaurée · copie précédente conservée');
+}
 function importFromText(text){
   try{
-    const d = JSON.parse(text);
-    if(!d.products || !d.sales) throw new Error('Format invalide');
-    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
-      const keepPin = pinStash();
-      db = d;
-      db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-      db.products = Array.isArray(db.products) ? db.products : [];
-      db.sales = Array.isArray(db.sales) ? db.sales : [];
-      db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
-      db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
-      pinRestore(keepPin); refreshDerived();
-      saveDB();
-      restoreImportView();
-      toast('✅ Sauvegarde restaurée');
+    if(typeof text!=='string' || !text.trim()) throw new Error('Fichier vide');
+    const d=validateBackupObject(JSON.parse(text));
+    askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ? Une copie de sécurité de l’état actuel est créée avant le remplacement.', async()=>{
+      try{ await applyImportedBackup(d); }
+      catch(err){ console.error(err); toast('❌ Import annulé : copie de sécurité impossible'); }
     }, 'Remplacer');
-  }catch(err){
-    toast('❌ Fichier invalide');
-  }
+  }catch(err){ console.warn('Import refusé',err); toast('❌ Sauvegarde invalide ou incomplète'); }
 }
 function openPasteImport(){
   const ov=openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:6px">Coller une sauvegarde</div>
@@ -5526,28 +5523,11 @@ function openPasteImport(){
   ov.querySelector('#credit-confirm-ok').onclick=()=>{ const t=ov.querySelector('#paste-box').value.trim(); if(!t) return; ov.remove(); importFromText(t); };
 }
 function importData(file){
-  const reader = new FileReader();
-  reader.onload = e => {
-    try{
-      const d = JSON.parse(e.target.result);
-      if(!d.products || !d.sales) throw new Error('Format invalide');
-      askConfirm('Remplacer toutes les données actuelles par cette sauvegarde ?', () => {
-        const keepPin = pinStash();
-        db = d;
-        db.settings = db.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-        db.products = Array.isArray(db.products) ? db.products : [];
-        db.sales = Array.isArray(db.sales) ? db.sales : [];
-        db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
-        db.campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
-        pinRestore(keepPin); refreshDerived();
-        saveDB();
-        restoreImportView();
-        toast('✅ Sauvegarde restaurée');
-      }, 'Remplacer');
-    }catch(err){
-      toast('❌ Fichier invalide');
-    }
-  };
+  if(!file) return;
+  if(file.size>25*1024*1024){ toast('❌ Fichier trop volumineux (maximum 25 Mo)'); return; }
+  const reader=new FileReader();
+  reader.onerror=()=>toast('❌ Lecture du fichier impossible');
+  reader.onload=e=>importFromText(String(e.target.result||''));
   reader.readAsText(file);
 }
 
@@ -5850,19 +5830,27 @@ if(hadLocal){
   setTimeout(()=>{ idbSave(); try{ autoSnapshot(true); }catch(e){} }, 3500);
   setTimeout(optimizeProductImages, 1800);
 }else{
+  /* Stockage principal vide : on bloque l'écran 4 s au plus, le temps de lire la copie de secours (évite d'écraser des données récupérées). */
+  const wait=document.createElement('div');
+  wait.id='boot-wait'; wait.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b2545;color:#fff;display:flex;align-items:center;justify-content:center;font:800 17px -apple-system,Arial,sans-serif';
+  wait.textContent='Chargement de tes données…'; document.body.appendChild(wait);
+  let done=false; const stop=()=>{ if(done) return; done=true; bootHold=false; wait.remove(); };
+  setTimeout(stop,4000);
   idbLoad().then(raw => {
-    if(!raw) return;
+    if(!raw){ stop(); return; }
     try{
       const d = JSON.parse(raw);
-      if(!d.products || !d.sales) return;
-      d.settings = d.settings || {shopName:'Ma Boutique', currency:'FCFA'};
-      db = d;
-      try{ localStorage.setItem(STORE_KEY, raw); }catch(e){}
-      render();
-      showLockScreen();
-      toast('✅ Données restaurées');
-    }catch(e){}
-  });
+      if(!d.products || !d.sales){ stop(); return; }
+      d.settings = d.settings || {shopName:'Mon Maquis', currency:'FCFA'};
+      if(!done){
+        db = d; bootHold=false;
+        try{ localStorage.setItem(STORE_KEY, raw); }catch(e){}
+        refreshDerived(); render();
+        if(pinSet()) showLockScreen();
+        stop(); toast('✅ Données restaurées');
+      }
+    }catch(e){ stop(); }
+  }).catch(()=>stop());
 }
 </script>
 </body>
