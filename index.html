@@ -3392,8 +3392,7 @@ function openAccount() {
     ${pinSet() ? `<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter</button>` : ''}
     ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Comptes</div>
       ${pinSet() ? list : '<div style="margin-top:6px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour créer des comptes, protège d’abord l’application avec ton code administrateur.</div><button type="button" id="ac-pin" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px;margin-top:8px">🔒 Créer mon code administrateur</button>'}
-      ${pinSet() ? `<button type="button" id="ac-new" style="width:100%;padding:13px;border-radius:12px;border:0;background:#15803d;color:#fff;font-weight:900;font-size:15px;margin-top:12px">＋ Créer un compte</button>
-      <button type="button" id="ac-rights" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;font-weight:800;font-size:14px;margin-top:8px">⚙️ Droits du gérant</button>` : ''}` : ''}
+      ${pinSet() ? `<button type="button" id="ac-rights" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;font-weight:800;font-size:14px;margin-top:8px">⚙️ Droits du gérant</button>` : ''}` : ''}
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:10px">Fermer</button>
   </div>`);
     const q = s => ov.querySelector(s);
@@ -3408,8 +3407,6 @@ function openAccount() {
     if (q('#ac-phremove'))
         q('#ac-phremove').onclick = () => { setPhotoOf(myKey(), ''); saveDB(); toast('Photo retirée'); rePaint(); };
     ov.querySelectorAll('[data-photo]').forEach(b => b.onclick = e => { e.stopPropagation(); e.preventDefault(); const k = b.dataset.photo; pickPhoto(d => { setPhotoOf(k, d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); }); });
-    if (q('#ac-new'))
-        q('#ac-new').onclick = () => { ov.remove(); openAccountForm(null, openAccount); };
     if (q('#ac-pin'))
         q('#ac-pin').onclick = () => { ov.remove(); createPin(openAccount); };
     if (q('#ac-rights'))
