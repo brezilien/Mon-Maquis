@@ -936,6 +936,19 @@ input,select,textarea{font-size:16px!important}
 .photo-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;background:#eef2ff;color:#1d4ed8;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px}
 .close-one{display:flex;justify-content:center;margin-top:14px}.close-one .btn.close-camp{width:auto;min-width:200px;max-width:240px;padding:10px 18px;font-size:14px}
 #vx .vx-hrow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;line-height:1}#vx .vx-ht{flex:1 1 auto;min-width:0;white-space:nowrap;letter-spacing:.2px;line-height:1}#vx .vx-hb{display:flex;flex:0 0 auto;gap:5px;align-items:center}#vx .vx-hb button{line-height:1;display:inline-flex;align-items:center;height:30px;box-sizing:border-box;padding:0 10px!important}@media(max-width:375px){#vx .vx-pre{display:none}}@media(max-width:360px){#vx .vx-ht{font-size:11px}#vx .vx-hb button{padding:0 8px!important;font-size:11px!important}}
+
+/* Correctif Android : fenêtre de connexion plein écran et centrée */
+#mm-cloud-login{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100vh!important;min-height:100dvh!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;margin:0!important;padding:18px!important;transform:none!important;z-index:100005!important;overflow:auto!important}
+#mm-cloud-login>div{box-sizing:border-box!important;width:100%!important;max-width:370px!important;max-height:calc(100% - 24px)!important;overflow-y:auto!important;margin:auto!important;flex:0 1 370px!important}
+
+/* Icônes de secours : compatibles avec les polices Android sans bibliothèque externe */
+.mm-receipt-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:20px!important;height:22px!important;box-sizing:border-box!important;border:2px solid currentColor!important;border-radius:4px!important;font-family:Arial,sans-serif!important;font-size:15px!important;font-weight:900!important;line-height:1!important;vertical-align:middle!important}
+.mm-receipt-large{width:25px!important;height:27px!important;font-size:17px!important;flex:0 0 25px!important}
+.mm-stock-icon{display:flex!important;align-items:center!important;justify-content:center!important;width:30px!important;height:30px!important;min-width:30px!important;border-radius:9px!important;font-family:Arial,sans-serif!important;font-size:17px!important;font-weight:900!important;line-height:1!important}
+.mm-stock-sale{background:#dcfce7!important;color:#15803d!important}
+.mm-stock-off{background:#ffedd5!important;color:#c2410c!important}
+.mm-stock-total{background:#1b3d70!important;color:#fff!important}
+#tabbar .mm-receipt-icon{margin:0 auto 3px!important}
 </style>
 </head>
 <body>
@@ -946,7 +959,7 @@ input,select,textarea{font-size:16px!important}
 <nav id="tabbar">
   <button data-tab="sell" class="active"><span class="ti">🛒</span>Vendre</button>
   <button data-tab="products"><span class="ti">📦</span>Produits</button>
-  <button data-tab="history"><span class="ti">🧾</span>Ventes</button>
+  <button data-tab="history"><span class="ti mm-receipt-icon" aria-hidden="true">≡</span>Ventes</button>
   <button data-tab="benefit"><span class="ti">💰</span>Bénéfices</button>
   <button data-tab="stats"><span class="ti">📊</span>Stats</button>
 </nav>
@@ -2047,7 +2060,7 @@ function renderSell() {
     <section style="margin-top:18px">
       <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px">
         <button type="button" data-act="mixopen" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:14px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(16,43,85,.25)">
-          <span style="font-size:22px">🧾</span>
+          <span class="mm-receipt-icon mm-receipt-large" aria-hidden="true">≡</span>
           <span style="flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.15">Commande</span>
           <span style="font-size:18px;opacity:.9">›</span>
         </button>
@@ -5738,17 +5751,17 @@ function renderStats() {
     <div class="sec-title">Valeur du stock</div>
     <div class="list stock-value-list">
       <div class="row" style="cursor:default">
-        <div class="ic">🟢</div>
+        <div class="ic mm-stock-icon mm-stock-sale" aria-hidden="true">✓</div>
         <div class="grow"><div class="t">En vente</div></div>
         <div class="badge">${money(stockValueCurrent)}</div>
       </div>
       <div class="row" style="cursor:default">
-        <div class="ic">🟠</div>
+        <div class="ic mm-stock-icon mm-stock-off" aria-hidden="true">Ⅱ</div>
         <div class="grow"><div class="t">Hors vente</div></div>
         <div class="badge orange">${money(stockValueOffSale)}</div>
       </div>
       <div class="row" style="cursor:default;background:#102b55;color:#fff">
-        <div class="ic" style="background:#1b3d70;color:#fff">🟰</div>
+        <div class="ic mm-stock-icon mm-stock-total" style="background:#1b3d70;color:#fff" aria-hidden="true">Σ</div>
         <div class="grow"><div class="t" style="color:#fff">Valeur totale du stock</div></div>
         <div class="badge" style="background:#dbeafe;color:#102b55">${money(totalStockValue)}</div>
       </div>
@@ -5992,7 +6005,7 @@ function openMixedCase(reset) {
     </div>`;
     }).join('');
     modal(`
-    <div class="sheet-h"><h2>🧾 Commande</h2><button data-act="close">✕</button></div>
+    <div class="sheet-h"><h2><span class="mm-receipt-icon" aria-hidden="true">≡</span> Commande</h2><button data-act="close">✕</button></div>
     <div class="s" style="margin:0 0 6px">Choisis la quantité de chaque produit.</div>
     ${rows}
     <div class="total-line"><span>Total <span id="mx-count" style="font-size:13px;font-weight:700;color:#8e8e93"></span></span><span id="mx-total"></span></div>
@@ -7684,7 +7697,7 @@ else {
             return;
         loginLayer = document.createElement('div');
         loginLayer.id = 'mm-cloud-login';
-        loginLayer.style.cssText = 'position:fixed;inset:0;z-index:100005;background:#0b2342;color:#fff;display:flex;align-items:center;justify-content:center;padding:22px;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:auto';
+        loginLayer.style.cssText = 'position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100vh!important;min-height:100dvh!important;box-sizing:border-box!important;margin:0!important;transform:none!important;z-index:100005;background:#0b2342;color:#fff;display:flex;align-items:center;justify-content:center;padding:22px;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:auto';
         loginLayer.innerHTML = `<div style="width:100%;max-width:370px;background:#102b55;border:1px solid #355276;border-radius:22px;padding:24px;box-shadow:0 18px 55px #0005"><div style="font-size:36px;text-align:center">🍹</div><h2 style="text-align:center;margin:8px 0 4px;font-size:23px">Mon Maquis</h2><p style="text-align:center;color:#cbd5e1;font-size:13px;margin:0 0 22px">Connexion à ton espace de travail</p><label style="display:block;font-size:13px;font-weight:800;margin:10px 0 6px">Identifiant</label><input id="mm-cloud-user" autocomplete="username" autocapitalize="none" placeholder="Ex. proprietaire" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #64748b;border-radius:11px;font-size:16px;background:#fff;color:#102b55"><label style="display:block;font-size:13px;font-weight:800;margin:14px 0 6px">Mot de passe</label><input id="mm-cloud-pass" type="password" autocomplete="current-password" placeholder="Mot de passe" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #64748b;border-radius:11px;font-size:16px;background:#fff;color:#102b55"><div id="mm-cloud-error" style="min-height:22px;margin-top:10px;color:#fecaca;font-size:13px;font-weight:700">${message || ''}</div><button id="mm-cloud-submit" style="width:100%;padding:15px;border:0;border-radius:12px;background:#f97316;color:white;font-weight:900;font-size:16px;margin-top:8px">Se connecter</button><p style="font-size:11px;line-height:1.5;color:#cbd5e1;text-align:center;margin:16px 0 0">Tes données restent enregistrées sur cet appareil. La synchronisation nécessite une connexion Internet.</p></div>`;
         document.body.appendChild(loginLayer);
         const user = loginLayer.querySelector('#mm-cloud-user'), pass = loginLayer.querySelector('#mm-cloud-pass'), btn = loginLayer.querySelector('#mm-cloud-submit'), err = loginLayer.querySelector('#mm-cloud-error');
