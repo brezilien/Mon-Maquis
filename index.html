@@ -937,9 +937,12 @@ input,select,textarea{font-size:16px!important}
 .close-one{display:flex;justify-content:center;margin-top:14px}.close-one .btn.close-camp{width:auto;min-width:200px;max-width:240px;padding:10px 18px;font-size:14px}
 #vx .vx-hrow{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;line-height:1}#vx .vx-ht{flex:1 1 auto;min-width:0;white-space:nowrap;letter-spacing:.2px;line-height:1}#vx .vx-hb{display:flex;flex:0 0 auto;gap:5px;align-items:center}#vx .vx-hb button{line-height:1;display:inline-flex;align-items:center;height:30px;box-sizing:border-box;padding:0 10px!important}@media(max-width:375px){#vx .vx-pre{display:none}}@media(max-width:360px){#vx .vx-ht{font-size:11px}#vx .vx-hb button{padding:0 8px!important;font-size:11px!important}}
 
-/* Correctif Android : fenêtre de connexion plein écran et centrée */
-#mm-cloud-login{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100vh!important;min-height:100dvh!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;margin:0!important;padding:18px!important;transform:none!important;z-index:100005!important;overflow:auto!important}
+/* Correctifs Android : connexion et verrouillage en plein écran, sans superposition */
+#mm-cloud-login{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100dvh!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;margin:0!important;padding:18px!important;transform:none!important;z-index:2147483000!important;overflow:auto!important}
 #mm-cloud-login>div{box-sizing:border-box!important;width:100%!important;max-width:370px!important;max-height:calc(100% - 24px)!important;overflow-y:auto!important;margin:auto!important;flex:0 1 370px!important}
+#lockscreen{position:fixed!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100dvh!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;z-index:2147482000!important;margin:0!important;padding:24px!important;overflow:auto!important;isolation:isolate!important}
+#lockscreen>div{width:100%!important;max-width:320px!important;margin:auto!important;flex:0 1 320px!important}
+#lockscreen input,#lockscreen button{position:relative!important;z-index:1!important}
 
 /* Icônes de secours : compatibles avec les polices Android sans bibliothèque externe */
 .mm-receipt-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:20px!important;height:22px!important;box-sizing:border-box!important;border:2px solid currentColor!important;border-radius:4px!important;font-family:Arial,sans-serif!important;font-size:15px!important;font-weight:900!important;line-height:1!important;vertical-align:middle!important}
@@ -3231,7 +3234,7 @@ function isManager() { return appRole === 'manager'; }
 function isRestricted() { return appRole !== 'owner'; }
 function isLimitedRole() { return appRole === 'cashier' || appRole === 'guest'; }
 let appUser = { name: '', role: 'owner' };
-const ROLE_LABEL = { owner: 'Administrateur', admin: 'Administrateur', manager: 'Gérant', cashier: 'Caissier', guest: 'Déconnecté' };
+const ROLE_LABEL = { owner: 'Propriétaire', admin: 'Administrateur', manager: 'Gérant', cashier: 'Caissier', guest: 'Déconnecté' };
 function roleBlocked() {
     if (appRole === 'manager')
         return managerBlocked();
@@ -3293,7 +3296,7 @@ function setPhotoOf(key, data) {
             a.photo = data || '';
     }
 }
-function myKey() { return (appUser && appUser.key) || (appRole === 'owner' ? 'main' : ''); }
+function myKey() { if (appUser && appUser.key === 'cloud' && appRole === 'owner') return 'main'; return (appUser && appUser.key) || (appRole === 'owner' ? 'main' : ''); }
 function avatarHTML(photo, size, bg, cls) {
     const st = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-size:' + Math.round(size * .5) + 'px;background:' + bg;
     return photo ? `<span class="${cls || ''}" style="${st};background:#e2e8f0"><img src="${photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span>` : `<span class="${cls || ''}" style="${st}">👤</span>`;
@@ -3663,8 +3666,14 @@ function showLockScreen() {
         const h = pinHash(inp.value);
         const who = resolvePin(h);
         if (who) {
-            appRole = who.role;
-            appUser = { name: who.name, role: who.role, key: who.key };
+            // Si une session cloud est active, le PIN local ne doit servir qu'à
+            // déverrouiller l'appareil : il ne remplace jamais l'identité cloud.
+            if (appUser && appUser.key === 'cloud' && ['owner', 'manager', 'cashier'].includes(appUser.role)) {
+                appRole = appUser.role;
+            } else {
+                appRole = who.role;
+                appUser = { name: who.name, role: who.role, key: who.key };
+            }
             el.remove();
             pinKeepAlive();
             applyRole();
@@ -7738,10 +7747,9 @@ else {
         const role = ['owner', 'manager', 'cashier'].includes(u.role) ? u.role : 'cashier';
         appRole = role;
         appUser = { name: u.username || 'Utilisateur', role, key: 'cloud' };
-        if (role !== 'owner')
-            (_a = document.getElementById('lockscreen')) === null || _a === void 0 ? void 0 : _a.remove();
         applyRole();
-        if (role === 'owner' && pinSet())
+        // Sur chaque appareil connecté, demander le PIN local avant de laisser utiliser les rubriques.
+        if (pinSet())
             showLockScreen();
     }
     async function afterLogin() {
