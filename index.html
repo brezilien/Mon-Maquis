@@ -3179,8 +3179,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('#lockscreen button:not(.pinkey),#closedscreen button,#idlescreen button');if(t)t.classList.add('pressed');},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x=>x.classList.remove('pressed')),true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.44';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261227b'; /* identifiant technique de la version */
+const APP_VERSION = '3.45';   /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20261228a'; /* identifiant technique de la version */
 (function(){
   if(!/^https?:$/.test(location.protocol)) return;
   if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{try{r.update();}catch(e){}}).catch(()=>{})); }
@@ -5987,29 +5987,34 @@ if(hadLocal){
     const initialized=localStorage.getItem(INIT_KEY)==='1';
     const wasDirty=localStorage.getItem(DIRTY_KEY)==='1';
     const lastVersion=Number(localStorage.getItem(VERSION_KEY)||0);
-    // Sécurité : si l'appareil n'a pas de version cloud connue (ou garde une version
-    // plus ancienne) mais que le cloud contient déjà un état, ne jamais tenter
-    // d'envoyer aveuglément le snapshot local avec une version périmée.
+    // Si le cloud est plus récent que la dernière version locale connue, ne jamais remplacer les données locales automatiquement.
+    // L'utilisateur peut choisir explicitement d'envoyer la copie locale (après restauration de sa sauvegarde vérifiée) vers le cloud.
     if(wasDirty && lastVersion < cloudVersion){
-      const useCloud=confirm('Le cloud contient déjà une sauvegarde plus récente (version '+cloudVersion+').\n\nOK : charger cette sauvegarde sur cet appareil.\nAnnuler : conserver les données locales et mettre la synchronisation en pause.');
-      if(!useCloud){
+      const useLocal=confirm('Le cloud contient une sauvegarde version '+cloudVersion+', mais cet appareil possède des modifications locales non synchronisées.\n\nOK : envoyer les données locales de cet appareil vers le cloud et remplacer cette ancienne sauvegarde.\nAnnuler : conserver les données locales sans rien envoyer et mettre la synchronisation en pause.');
+      if(!useLocal){
         syncPaused=true;
         finishLogin();
         toast('⚠️ Données locales conservées. Synchronisation en pause : aucune donnée envoyée.');
         return;
       }
-      db=normalizeCloudData(d.data);
-      bootHold=false;
-      try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){}
-      await idbSave();
-      refreshDerived();
-      cloudVersion=Number(d.version||0);
-      syncDirty=false;
-      try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
-      finishLogin();
-      render();
-      toast('✅ Sauvegarde cloud chargée. Version '+cloudVersion);
-      return;
+      try{
+        const saved=await callFunction(MM_SYNC_URL,{action:'sync_save',expected_version:cloudVersion,data:db});
+        cloudVersion=Number(saved.version||cloudVersion+1);
+        syncDirty=false;
+        try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
+        finishLogin();
+        render();
+        toast('✅ Données locales envoyées au cloud — version '+cloudVersion);
+        return;
+      }catch(e){
+        if(e.conflict||e.status===409){
+          syncPaused=true;
+          finishLogin();
+          toast('⚠️ Le cloud a changé entre-temps. Données locales conservées, rien n’a été écrasé.');
+          return;
+        }
+        throw e;
+      }
     }
     if(hadLocal && !initialized && !wasDirty){
       const useCloud=confirm('Des données existent déjà sur le serveur.\n\nOK : charger les données du serveur sur cet appareil.\nAnnuler : conserver les données locales sans les envoyer.');
