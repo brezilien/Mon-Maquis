@@ -955,6 +955,33 @@ input,select,textarea{font-size:16px!important}
 <div id="toast"></div>
 
 <script>
+/* Diagnostic de démarrage Android : affiche les erreurs JavaScript sans toucher aux données. */
+(function(){
+  function showStartupError(message, source, line, column){
+    try{
+      let panel=document.getElementById('mm-startup-error');
+      if(!panel){
+        panel=document.createElement('div'); panel.id='mm-startup-error';
+        panel.style.cssText='position:fixed;z-index:2147483647;left:10px;right:10px;top:10px;max-height:45vh;overflow:auto;padding:14px;border:2px solid #dc2626;border-radius:12px;background:#fff;color:#111827;font:14px/1.45 Arial,sans-serif;box-shadow:0 4px 24px #0005;white-space:pre-wrap;';
+        const heading=document.createElement('strong'); heading.textContent='Mon Maquis : erreur au démarrage'; heading.style.cssText='display:block;color:#b91c1c;font-size:16px;margin-bottom:8px;';
+        const detail=document.createElement('div'); detail.id='mm-startup-error-detail';
+        panel.appendChild(heading); panel.appendChild(detail); document.body.appendChild(panel);
+      }
+      const detail=document.getElementById('mm-startup-error-detail');
+      if(detail){
+        const text=String(message||'Erreur inconnue');
+        const where=source ? '\nFichier : '+String(source).split('/').pop() : '';
+        const at=line ? '\nLigne : '+line+(column?':'+column:'') : '';
+        detail.textContent=text.slice(0,700)+where+at+'\n\nNe saisis aucune donnée sur cette tablette. Les données de ton iPhone ne sont pas modifiées par ce diagnostic.';
+      }
+    }catch(ignore){}
+  }
+  window.addEventListener('error',function(e){showStartupError(e.message||'Erreur JavaScript',e.filename,e.lineno,e.colno);});
+  window.addEventListener('unhandledrejection',function(e){
+    const reason=e.reason; showStartupError(reason && (reason.message||reason) || 'Erreur asynchrone inconnue');
+  });
+  window.MM_SHOW_STARTUP_ERROR=showStartupError;
+})();
 /* =========================================================
    ÉTAT & PERSISTANCE
    ========================================================= */
@@ -5835,7 +5862,14 @@ async function optimizeProductImages(){
 /* =========================================================
    DÉMARRAGE
    ========================================================= */
-render(); try{renderTopbar();}catch(e){}
+try{ render(); }catch(e){
+  console.error('Mon Maquis render startup:',e);
+  if(window.MM_SHOW_STARTUP_ERROR) window.MM_SHOW_STARTUP_ERROR(e && (e.message||e) || 'Erreur pendant le premier affichage');
+}
+try{renderTopbar();}catch(e){
+  console.error('Mon Maquis topbar startup:',e);
+  if(window.MM_SHOW_STARTUP_ERROR) window.MM_SHOW_STARTUP_ERROR(e && (e.message||e) || 'Erreur pendant l’affichage du bandeau');
+}
 
 // Demande au navigateur de ne pas effacer les données du stockage
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
