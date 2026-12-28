@@ -3390,8 +3390,9 @@ function openAccount() {
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
     <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()), 76, roleColor(appRole))}${myKey() ? '<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>' : ''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey() ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey()) ? 'Changer' : 'Ajouter'} la photo</button>${photoOf(myKey()) ? '<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>' : ''}</div>` : ''}</div>
     ${pinSet() ? `<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter</button>` : ''}
-    ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Comptes</div>
-      ${pinSet() ? list : '<div style="margin-top:6px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;line-height:1.4">Pour créer des comptes, protège d’abord l’application avec ton code administrateur.</div><button type="button" id="ac-pin" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px;margin-top:8px">🔒 Créer mon code administrateur</button>'}
+    ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Gestion des comptes Supabase</div>
+      <div style="margin:6px 0 9px;padding:10px 12px;border-radius:12px;background:#eff6ff;color:#1e40af;font-size:12px;font-weight:700;line-height:1.45">Les nouveaux comptes Gérant et Caissier sont créés sur le serveur Supabase et peuvent se connecter sur les appareils autorisés.</div>
+      <button type="button" id="ac-cloud-create" style="width:100%;padding:13px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:900;font-size:15px;margin-top:4px">＋ Créer un compte employé</button>
       ${pinSet() ? `<button type="button" id="ac-rights" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;font-weight:800;font-size:14px;margin-top:8px">⚙️ Droits du gérant</button>` : ''}` : ''}
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:10px">Fermer</button>
   </div>`);
@@ -3411,6 +3412,8 @@ function openAccount() {
         q('#ac-pin').onclick = () => { ov.remove(); createPin(openAccount); };
     if (q('#ac-rights'))
         q('#ac-rights').onclick = () => { ov.remove(); openManagerAccount(openAccount); };
+    if (q('#ac-cloud-create'))
+        q('#ac-cloud-create').onclick = () => { ov.remove(); openSupabaseEmployeeForm(openAccount); };
     ov.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => {
         const k = b.dataset.ac;
         ov.remove();
@@ -3422,6 +3425,77 @@ function openAccount() {
             openAccountForm(k.slice(2), openAccount);
     });
 }
+function openSupabaseEmployeeForm(back) {
+    let role = 'manager';
+    const roles = [['manager', 'Gérant'], ['cashier', 'Caissier']];
+    const ov = openOverlay(`<div style="text-align:left">
+      <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:6px">＋ Créer un compte Supabase</div>
+      <div style="font-size:12px;color:#64748b;font-weight:700;line-height:1.45;margin-bottom:14px">Ce compte sera enregistré sur le serveur et pourra se connecter sur un autre appareil. Il ne sera pas créé dans les données locales.</div>
+      <div style="font-size:12px;font-weight:900;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Type de compte</div>
+      <div id="mm-emp-roles" style="display:flex;gap:8px;margin-bottom:12px">${roles.map(r => `<button type="button" data-role="${r[0]}" style="flex:1;padding:12px 6px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;font-weight:900;font-size:14px;color:#475569">${r[1]}</button>`).join('')}</div>
+      <label for="mm-emp-user" style="display:block;font-size:12px;font-weight:900;color:#64748b;margin:10px 0 6px">Identifiant</label>
+      <input id="mm-emp-user" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ex. gerant01" style="${OV_INPUT}">
+      <div style="font-size:11px;color:#64748b;margin:5px 0 10px">3 à 30 caractères : lettres minuscules, chiffres, point, tiret ou soulignement.</div>
+      <label for="mm-emp-pass" style="display:block;font-size:12px;font-weight:900;color:#64748b;margin:10px 0 6px">Mot de passe</label>
+      <input id="mm-emp-pass" type="password" autocomplete="new-password" minlength="8" placeholder="Au moins 8 caractères" style="${OV_INPUT}">
+      <label for="mm-emp-confirm" style="display:block;font-size:12px;font-weight:900;color:#64748b;margin:10px 0 6px">Confirmer le mot de passe</label>
+      <input id="mm-emp-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Saisir à nouveau le mot de passe" style="${OV_INPUT}">
+      <div id="mm-emp-error" role="alert" style="min-height:20px;font-size:12px;font-weight:800;color:#dc2626;margin-top:8px;line-height:1.4"></div>
+      <button type="button" id="mm-emp-submit" style="width:100%;padding:14px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:900;font-size:15px;margin-top:6px">Créer le compte sur Supabase</button>
+      <button type="button" id="mm-emp-cancel" style="width:100%;padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:14px;margin-top:8px">Annuler</button>
+    </div>`, back);
+    const q = sel => ov.querySelector(sel);
+    const paintRole = () => q('#mm-emp-roles').querySelectorAll('[data-role]').forEach(b => {
+        const active = b.dataset.role === role;
+        b.style.borderColor = active ? '#102b55' : '#cbd5e1';
+        b.style.background = active ? '#102b55' : '#fff';
+        b.style.color = active ? '#fff' : '#475569';
+    });
+    q('#mm-emp-roles').querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; paintRole(); });
+    paintRole();
+    q('#mm-emp-cancel').onclick = () => { ov.remove(); if (back) back(); };
+    q('#mm-emp-submit').onclick = async () => {
+        const username = (q('#mm-emp-user').value || '').trim().toLowerCase();
+        const password = q('#mm-emp-pass').value || '';
+        const confirmPassword = q('#mm-emp-confirm').value || '';
+        const err = q('#mm-emp-error');
+        const btn = q('#mm-emp-submit');
+        err.textContent = '';
+        if (!/^[a-z0-9_.-]{3,30}$/.test(username)) {
+            err.textContent = 'Identifiant invalide : utilise 3 à 30 caractères (a-z, 0-9, point, tiret ou _).';
+            return;
+        }
+        if (password.length < 8) {
+            err.textContent = 'Le mot de passe doit contenir au moins 8 caractères.';
+            return;
+        }
+        if (password !== confirmPassword) {
+            err.textContent = 'Les deux mots de passe ne correspondent pas.';
+            return;
+        }
+        if (typeof window.MonMaquisCreateEmployee !== 'function') {
+            err.textContent = 'Le service Supabase de création n’est pas disponible. Reconnecte-toi.';
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Création en cours…';
+        try {
+            await window.MonMaquisCreateEmployee(username, password, role);
+            ov.remove();
+            toast('✅ Compte ' + (role === 'manager' ? 'Gérant' : 'Caissier') + ' « ' + username + ' » créé sur Supabase.');
+            if (back) back();
+        }
+        catch (e) {
+            const msg = String((e && e.message) || 'Création impossible.');
+            err.textContent = /already|duplicate|unique|exists|registered|déjà|existe/i.test(msg)
+                ? 'Cet identifiant existe déjà. Choisis un autre identifiant.'
+                : msg;
+            btn.disabled = false;
+            btn.textContent = 'Créer le compte sur Supabase';
+        }
+    };
+}
+
 function openAccountForm(id, back) {
     const acc = id ? accountsList().find(a => a.id === id) : null;
     let role = acc ? acc.role : 'cashier';
@@ -7686,6 +7760,13 @@ else {
         }
         return d;
     }
+    window.MonMaquisCreateEmployee = async function (username, password, role) {
+        if (!session || !session.access_token || !session.user || session.user.role !== 'owner')
+            throw new Error('Seul le propriétaire connecté peut créer un compte employé.');
+        if (!['manager', 'cashier'].includes(role))
+            throw new Error('Type de compte non autorisé.');
+        return await callFunction(MM_AUTH_URL, { action: 'create_employee', username, password, role });
+    };
     function normalizeCloudData(value) {
         if (!value || typeof value !== 'object' || Array.isArray(value))
             throw new Error('Les données du serveur sont invalides.');
