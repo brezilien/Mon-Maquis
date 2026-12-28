@@ -5987,6 +5987,30 @@ if(hadLocal){
     const initialized=localStorage.getItem(INIT_KEY)==='1';
     const wasDirty=localStorage.getItem(DIRTY_KEY)==='1';
     const lastVersion=Number(localStorage.getItem(VERSION_KEY)||0);
+    // Sécurité : si l'appareil n'a pas de version cloud connue (ou garde une version
+    // plus ancienne) mais que le cloud contient déjà un état, ne jamais tenter
+    // d'envoyer aveuglément le snapshot local avec une version périmée.
+    if(wasDirty && lastVersion < cloudVersion){
+      const useCloud=confirm('Le cloud contient déjà une sauvegarde plus récente (version '+cloudVersion+').\n\nOK : charger cette sauvegarde sur cet appareil.\nAnnuler : conserver les données locales et mettre la synchronisation en pause.');
+      if(!useCloud){
+        syncPaused=true;
+        finishLogin();
+        toast('⚠️ Données locales conservées. Synchronisation en pause : aucune donnée envoyée.');
+        return;
+      }
+      db=normalizeCloudData(d.data);
+      bootHold=false;
+      try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){}
+      await idbSave();
+      refreshDerived();
+      cloudVersion=Number(d.version||0);
+      syncDirty=false;
+      try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
+      finishLogin();
+      render();
+      toast('✅ Sauvegarde cloud chargée. Version '+cloudVersion);
+      return;
+    }
     if(hadLocal && !initialized && !wasDirty){
       const useCloud=confirm('Des données existent déjà sur le serveur.\n\nOK : charger les données du serveur sur cet appareil.\nAnnuler : conserver les données locales sans les envoyer.');
       if(!useCloud){
