@@ -7561,8 +7561,7 @@ try {
 }
 catch (e) { }
 // Si le stockage principal est vide, on récupère la copie de secours (IndexedDB)
-if (pinSet())
-    showLockScreen();
+// L'écran PIN ne doit apparaître qu'après la connexion cloud.
 const reminderDue = hadLocal && backupReminderDue();
 if (reminderDue)
     setTimeout(showBackupReminder, 700);
@@ -7607,8 +7606,7 @@ else {
                 catch (e) { }
                 refreshDerived();
                 render();
-                if (pinSet())
-                    showLockScreen();
+                // Le déverrouillage PIN sera demandé après la connexion cloud.
                 stop();
                 toast('✅ Données restaurées');
             }
@@ -7928,23 +7926,11 @@ else {
             clearInterval(t);
             resolve();
         } }, 100); });
-        session = readSession();
-        if (session && session.access_token) {
-            try {
-                await afterLogin();
-                return;
-            }
-            catch (e) {
-                if (!navigator.onLine) {
-                    // Accès local hors ligne avec le dernier rôle connu ; aucune donnée cloud n'est écrasée.
-                    finishLogin();
-                    toast('Mode hors connexion : les modifications restent sur cet appareil.');
-                    return;
-                }
-                clearSession();
-            }
-        }
-        showLogin(navigator.onLine ? '' : 'Connexion Internet requise pour la première connexion.');
+        // Pour respecter le choix du propriétaire : chaque ouverture commence
+        // par l'identifiant et le mot de passe. La session précédente n'est
+        // pas réutilisée automatiquement. Les données locales restent intactes.
+        clearSession();
+        showLogin(navigator.onLine ? '' : 'Connexion Internet requise pour se connecter.');
     })();
 })();
 </script>
