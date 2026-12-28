@@ -1449,6 +1449,7 @@ function saveDB(){
   catch(e){ console.warn('localStorage indisponible', e); }
   idbSave();
   try{ autoSnapshot(); }catch(e){}
+  try{ if(window.MonMaquisSyncQueue) window.MonMaquisSyncQueue(); }catch(e){}
 }
 function idbOpen(){
   return new Promise((res, rej) => {
@@ -5861,7 +5862,7 @@ if(hadLocal){
       if(!d.products || !d.sales){ stop(); return; }
       d.settings = d.settings || {shopName:'Mon Maquis', currency:'FCFA'};
       if(!done){
-        db = d; bootHold=false;
+        db = d; hadLocal=true; bootHold=false;
         try{ localStorage.setItem(STORE_KEY, raw); }catch(e){}
         refreshDerived(); render();
         if(pinSet()) showLockScreen();
@@ -5870,6 +5871,213 @@ if(hadLocal){
     }catch(e){ stop(); }
   }).catch(()=>stop());
 }
+
+
+/* =========================================================
+   MON MAQUIS — CONNEXION ET SYNCHRONISATION SUPABASE
+   Les sauvegardes locales restent prioritaires et fonctionnent hors ligne.
+   ========================================================= */
+(function(){
+  'use strict';
+  const MM_SUPABASE_URL = 'https://rmzzpmsunfurlgriysmg.supabase.co';
+  const MM_PUBLISHABLE_KEY = 'sb_publishable_O9dReFHzXoSF2DCbwbq54g_J9ci8xLJ';
+  const MM_AUTH_URL = MM_SUPABASE_URL + '/functions/v1/mon-maquis-auth';
+  const MM_SYNC_URL = MM_SUPABASE_URL + '/functions/v1/mon-maquis-sync';
+  const SESSION_KEY = 'mon_maquis_cloud_session_v1';
+  const VERSION_KEY = 'mon_maquis_cloud_version_v1';
+  const DIRTY_KEY = 'mon_maquis_cloud_dirty_v1';
+  const INIT_KEY = 'mon_maquis_cloud_initialized_v1';
+  let session = null;
+  let cloudVersion = 0;
+  let syncBusy = false;
+  let syncPaused = false;
+  let syncDirty = false;
+  let syncTimer = null;
+  let loginLayer = null;
+
+  function readSession(){
+    try{ return JSON.parse(localStorage.getItem(SESSION_KEY)||'null'); }catch(e){ return null; }
+  }
+  function storeSession(value){
+    session=value;
+    try{ localStorage.setItem(SESSION_KEY,JSON.stringify(value)); }catch(e){}
+  }
+  function clearSession(){
+    session=null;
+    try{ localStorage.removeItem(SESSION_KEY); }catch(e){}
+  }
+  async function refreshSession(){
+    if(!session || !session.refresh_token) return false;
+    const r=await fetch(MM_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{
+      method:'POST',headers:{'Content-Type':'application/json','apikey':MM_PUBLISHABLE_KEY},
+      body:JSON.stringify({refresh_token:session.refresh_token})
+    });
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok || !d.access_token) return false;
+    storeSession({access_token:d.access_token,refresh_token:d.refresh_token||session.refresh_token,user:session.user,expires_at:d.expires_at||0});
+    return true;
+  }
+  async function callFunction(url,body,allowRefresh=true){
+    if(!session || !session.access_token) throw new Error('Connexion requise.');
+    const send=()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':MM_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify(body)});
+    let r=await send();
+    if(r.status===401 && allowRefresh && await refreshSession()) r=await send();
+    const d=await r.json().catch(()=>({success:false,message:'Réponse serveur illisible.'}));
+    if(!r.ok || d.success===false) {
+      const e=new Error(d.message||('Erreur serveur '+r.status));
+      e.status=r.status; e.conflict=!!d.conflict; e.version=d.version;
+      throw e;
+    }
+    return d;
+  }
+  function normalizeCloudData(value){
+    if(!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Les données du serveur sont invalides.');
+    const d=value;
+    d.settings=d.settings||{shopName:'Mon Maquis',currency:'FCFA'};
+    for(const k of ['products','sales','campaigns','expenses','losses','pendingOrders','withdrawals','retainedBenefits']) if(!Array.isArray(d[k])) d[k]=[];
+    return d;
+  }
+  function showLogin(message){
+    if(loginLayer) return;
+    loginLayer=document.createElement('div');
+    loginLayer.id='mm-cloud-login';
+    loginLayer.style.cssText='position:fixed;inset:0;z-index:100005;background:#0b2342;color:#fff;display:flex;align-items:center;justify-content:center;padding:22px;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow:auto';
+    loginLayer.innerHTML=`<div style="width:100%;max-width:370px;background:#102b55;border:1px solid #355276;border-radius:22px;padding:24px;box-shadow:0 18px 55px #0005"><div style="font-size:36px;text-align:center">🍹</div><h2 style="text-align:center;margin:8px 0 4px;font-size:23px">Mon Maquis</h2><p style="text-align:center;color:#cbd5e1;font-size:13px;margin:0 0 22px">Connexion à ton espace de travail</p><label style="display:block;font-size:13px;font-weight:800;margin:10px 0 6px">Identifiant</label><input id="mm-cloud-user" autocomplete="username" autocapitalize="none" placeholder="Ex. proprietaire" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #64748b;border-radius:11px;font-size:16px;background:#fff;color:#102b55"><label style="display:block;font-size:13px;font-weight:800;margin:14px 0 6px">Mot de passe</label><input id="mm-cloud-pass" type="password" autocomplete="current-password" placeholder="Mot de passe" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #64748b;border-radius:11px;font-size:16px;background:#fff;color:#102b55"><div id="mm-cloud-error" style="min-height:22px;margin-top:10px;color:#fecaca;font-size:13px;font-weight:700">${message||''}</div><button id="mm-cloud-submit" style="width:100%;padding:15px;border:0;border-radius:12px;background:#f97316;color:white;font-weight:900;font-size:16px;margin-top:8px">Se connecter</button><p style="font-size:11px;line-height:1.5;color:#cbd5e1;text-align:center;margin:16px 0 0">Tes données restent enregistrées sur cet appareil. La synchronisation nécessite une connexion Internet.</p></div>`;
+    document.body.appendChild(loginLayer);
+    const user=loginLayer.querySelector('#mm-cloud-user'), pass=loginLayer.querySelector('#mm-cloud-pass'), btn=loginLayer.querySelector('#mm-cloud-submit'), err=loginLayer.querySelector('#mm-cloud-error');
+    btn.onclick=async()=>{
+      const username=user.value.trim().toLowerCase(), password=pass.value;
+      if(!username || !password){err.textContent='Saisis ton identifiant et ton mot de passe.';return;}
+      btn.disabled=true;btn.textContent='Connexion…';err.textContent='';
+      try{
+        const r=await fetch(MM_AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':MM_PUBLISHABLE_KEY},body:JSON.stringify({action:'login',username,password})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok || !d.success) throw new Error(d.message||'Identifiants incorrects.');
+        storeSession({access_token:d.access_token,refresh_token:d.refresh_token,user:d.user});
+        await afterLogin();
+      }catch(e){err.textContent=e.message||'Connexion impossible.';btn.disabled=false;btn.textContent='Se connecter';}
+    };
+    pass.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click();});
+    setTimeout(()=>user.focus(),100);
+  }
+  function finishLogin(){
+    if(loginLayer){loginLayer.remove();loginLayer=null;}
+    const u=session.user||{};
+    const role=['owner','manager','cashier'].includes(u.role)?u.role:'cashier';
+    appRole=role;
+    appUser={name:u.username||'Utilisateur',role,key:'cloud'};
+    if(role!=='owner') document.getElementById('lockscreen')?.remove();
+    applyRole();
+    if(role==='owner' && pinSet()) showLockScreen();
+  }
+  async function afterLogin(){
+    const d=await callFunction(MM_SYNC_URL,{action:'sync_get'});
+    cloudVersion=Number(d.version||0);
+    if(d.data===null || d.data===undefined){
+      // Premier appareil : initialiser le cloud depuis les données locales existantes.
+      syncDirty=true;try{localStorage.setItem(DIRTY_KEY,'1');}catch(e){}
+      const save=await callFunction(MM_SYNC_URL,{action:'sync_save',expected_version:0,data:db});
+      cloudVersion=Number(save.version||1);
+      syncDirty=false;
+      try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
+      finishLogin();
+      toast('✅ Espace connecté — données locales sauvegardées');
+      return;
+    }
+    const initialized=localStorage.getItem(INIT_KEY)==='1';
+    const wasDirty=localStorage.getItem(DIRTY_KEY)==='1';
+    const lastVersion=Number(localStorage.getItem(VERSION_KEY)||0);
+    if(hadLocal && !initialized && !wasDirty){
+      const useCloud=confirm('Des données existent déjà sur le serveur.\n\nOK : charger les données du serveur sur cet appareil.\nAnnuler : conserver les données locales sans les envoyer.');
+      if(!useCloud){
+        syncPaused=true;
+        finishLogin();
+        toast('⚠️ Données locales conservées. Synchronisation en pause pour éviter un remplacement.');
+        return;
+      }
+    }
+    if(wasDirty){
+      cloudVersion=lastVersion;
+      syncDirty=true;
+      try{
+        const saved=await callFunction(MM_SYNC_URL,{action:'sync_save',expected_version:cloudVersion,data:db});
+        cloudVersion=Number(saved.version||cloudVersion+1);syncDirty=false;
+        localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);
+        finishLogin();toast('✅ Modifications hors ligne synchronisées');return;
+      }catch(e){
+        if(e.conflict||e.status===409){syncPaused=true;finishLogin();toast('⚠️ Conflit : données locales conservées, aucune donnée écrasée.');return;}
+        throw e;
+      }
+    }
+    if(!hadLocal || !initialized || Number(d.version||0)>lastVersion){
+      db=normalizeCloudData(d.data);
+      bootHold=false;
+      try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}catch(e){}
+      await idbSave();
+      refreshDerived();
+    }
+    cloudVersion=Number(d.version||0);
+    syncDirty=false;
+    try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
+    finishLogin();
+    render();
+    toast('✅ Données synchronisées');
+  }
+  async function pushSnapshot(){
+    if(syncBusy || syncPaused || !session || !navigator.onLine || !syncDirty) return;
+    syncBusy=true;
+    try{
+      const result=await callFunction(MM_SYNC_URL,{action:'sync_save',expected_version:cloudVersion,data:db});
+      cloudVersion=Number(result.version||cloudVersion+1);
+      syncDirty=false;
+      try{localStorage.setItem(VERSION_KEY,String(cloudVersion));localStorage.setItem(INIT_KEY,'1');localStorage.removeItem(DIRTY_KEY);}catch(e){}
+      window.dispatchEvent(new CustomEvent('monmaquis-sync-status',{detail:{status:'synced',version:cloudVersion}}));
+    }catch(e){
+      if(e.conflict || e.status===409){
+        syncPaused=true;
+        toast('⚠️ Conflit : un autre appareil a modifié les données. Rien n’a été écrasé.');
+      }else if(e.status===401){
+        toast('Session expirée. Reconnecte-toi pour synchroniser.');
+      }else{
+        // Les données restent enregistrées localement et seront retentées au retour du réseau.
+        console.warn('Mon Maquis sync:',e);
+      }
+    }finally{syncBusy=false;}
+  }
+  window.MonMaquisSyncQueue=function(){
+    if(syncPaused) return;
+    syncDirty=true;
+    try{localStorage.setItem(DIRTY_KEY,'1');}catch(e){}
+    if(!session) return;
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(pushSnapshot,1200);
+  };
+  window.addEventListener('online',()=>{if(session && !syncPaused && syncDirty)pushSnapshot();});
+  window.addEventListener('offline',()=>{if(session)toast('Mode hors connexion : données conservées sur cet appareil.');});
+
+  // Démarrage : authentification requise avant l'accès aux données de l'application.
+  (async()=>{
+    // Attendre la récupération éventuelle de la copie IndexedDB avant toute synchronisation.
+    await new Promise(resolve=>{if(!document.getElementById('boot-wait')){resolve();return;}const t=setInterval(()=>{if(!document.getElementById('boot-wait')){clearInterval(t);resolve();}},100);});
+    session=readSession();
+    if(session && session.access_token){
+      try{
+        await afterLogin();
+        return;
+      }catch(e){
+        if(!navigator.onLine){
+          // Accès local hors ligne avec le dernier rôle connu ; aucune donnée cloud n'est écrasée.
+          finishLogin();
+          toast('Mode hors connexion : les modifications restent sur cet appareil.');
+          return;
+        }
+        clearSession();
+      }
+    }
+    showLogin(navigator.onLine?'':'Connexion Internet requise pour la première connexion.');
+  })();
+})();
+
 </script>
 </body>
 </html>
