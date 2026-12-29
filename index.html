@@ -2174,8 +2174,18 @@ function openOverlay(inner, onBack, sticky) {
         b.addEventListener('pointerdown', () => b.classList.add('pressed'));
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => b.classList.remove('pressed')));
     });
-    const leave = () => { ov.remove(); if (onBack)
-        onBack(); };
+    let leaving = false;
+    const leave = () => {
+        if (leaving || !ov.isConnected) return;
+        leaving = true;
+        ov.style.transition = 'opacity 120ms ease';
+        ov.style.opacity = '0';
+        window.setTimeout(() => {
+            if (!ov.isConnected) return;
+            ov.remove();
+            if (onBack) onBack();
+        }, 125);
+    };
     if (!sticky)
         ov.addEventListener('click', e => { if (e.target === ov)
             leave(); });
@@ -3207,6 +3217,41 @@ function hashStr(str) {
 const pinHash = p => hashStr('mm|' + p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole = 'owner';
+// Les droits des employés connectés sont chargés depuis Supabase à chaque connexion.
+let cloudPermissions = {};
+function cloudDefaultPermissions(role) {
+    const keys = ['sales.create','sales.view','sales.cancel','credits.view','credits.collect','credits.edit','products.view','products.create','products.edit','products.delete','stock.manage','losses.manage','expenses.view','expenses.manage','cash.view','cash.manage','profits.view','reports.view','settings.manage','employees.manage'];
+    const manager = role === 'manager';
+    const allowed = manager
+        ? keys.filter(k => !['employees.manage','settings.manage'].includes(k))
+        : ['sales.create','sales.view','credits.view','credits.collect','products.view','stock.manage'];
+    const out = {};
+    keys.forEach(k => out[k] = allowed.includes(k));
+    out['employees.manage'] = false; // L'administration des comptes reste réservée au propriétaire.
+    return out;
+}
+function hasCloudPermission(key) {
+    if (appRole === 'owner') return true;
+    const defaults = cloudDefaultPermissions(appRole);
+    return Object.prototype.hasOwnProperty.call(cloudPermissions || {}, key)
+        ? cloudPermissions[key] === true
+        : defaults[key] === true;
+}
+const CLOUD_ACTION_PERMISSIONS = {
+    add:'sales.create', quickvalidate:'sales.create', mixopen:'sales.create', mixinc:'sales.create', mixdec:'sales.create', mixpay:'sales.create', mixclear:'sales.create', mixvalidate:'sales.create', quickminus:'sales.create', quickplus:'sales.create', quickpay:'sales.create', quickquit:'sales.create', opencart:'sales.create', pay:'sales.create', wavepay:'sales.create', openwave:'sales.create', copywave:'sales.create', inc:'sales.create', dec:'sales.create', pendtable:'sales.create', removeitem:'sales.create', clearcart:'sales.create', validatesale:'sales.create', addorder:'sales.create',
+    cancelsale:'sales.cancel', delsale:'sales.cancel', deleteSaleItem:'sales.cancel', pendingcancel:'sales.cancel',
+    saledetail:'sales.view', receipt:'sales.view', receiptcopy:'sales.view', receiptprint:'sales.view', receiptshare:'sales.view', soldreport:'reports.view', dailyreport:'reports.view', bilanday:'reports.view', benpdf:'reports.view',
+    debtoropen:'credits.view', backdebtor:'credits.view', debtorsms:'credits.view', debtorcall:'credits.view', pickdebtor:'credits.view', pickdebtorname:'credits.view', pendingpay:'credits.view', debtorphone:'credits.edit', debtordue:'credits.edit', pendingadd:'sales.create',
+    markcreditpaid:'credits.collect', partialpay:'credits.collect', debtorpayall:'credits.collect', debtorpartial:'credits.collect',
+    editdebtor:'credits.edit', editdebtorgroup:'credits.edit',
+    lowlist:'products.view', newproduct:'products.create', editproduct:'products.edit', saveproduct:'products.edit', toggleproduct:'products.edit', clearproductimage:'products.edit',
+    delproduct:'products.delete', addcrate:'stock.manage', removecrate:'stock.manage', openrestock:'stock.manage', closecampaign:'stock.manage', confirmclosecampaign:'stock.manage', closecampaignid:'stock.manage', releaseleftover:'stock.manage', startqueued:'stock.manage', newcampaign:'stock.manage', removefromcurrentsale:'stock.manage',
+    lossadd:'losses.manage', losssave:'losses.manage', lossdel:'losses.manage', lossview:'losses.manage',
+    expenseadd:'expenses.manage', expensesave:'expenses.manage', expensedel:'expenses.manage',
+    cashclose:'cash.manage', savecashclose:'cash.manage', withdrawadd:'cash.manage', withdrawsave:'cash.manage', withdrawdel:'cash.manage', openbenefitbox:'cash.view',
+    benperiod:'profits.view', savecampaignbenefit:'profits.view',
+    snoozebackup:'settings.manage', settings:'settings.manage', savesettings:'settings.manage', pinsettings:'settings.manage', pasteimport:'settings.manage', restoreauto:'settings.manage', autobackups:'settings.manage', export:'settings.manage', import:'settings.manage', reset:'settings.manage', resetstock:'settings.manage'
+};
 const MANAGER_BLOCKED_BASE = ['manageraccount', 'openrestock', 'withdrawadd', 'withdrawsave', 'withdrawdel', 'closecampaignid', 'closecampaign', 'confirmclosecampaign', 'releaseleftover', 'startqueued', 'lossadd', 'losssave', 'lossdel', 'newproduct', 'editproduct', 'saveproduct', 'addcrate', 'removecrate', 'clearproductimage', 'toggleproduct', 'delproduct', 'removefromcurrentsale', 'deleteSaleItem', 'delsale', 'cancelsale', 'markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial', 'editdebtor', 'editdebtorgroup', 'debtorphone', 'expenseadd', 'expensesave', 'expensedel', 'cashclose', 'savecashclose', 'openbenefitbox', 'savecampaignbenefit', 'newcampaign', 'pinsettings', 'pasteimport', 'restoreauto', 'autobackups', 'savesettings', 'settings', 'export', 'import', 'reset', 'resetstock', 'pendingcancel'];
 const MANAGER_PERM_DEFAULTS = { benefits: true, stats: true, credit: false, cancel: false };
 const MANAGER_PERM_ACTS = { credit: ['markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial'], cancel: ['deleteSaleItem', 'delsale', 'cancelsale'] };
@@ -3226,6 +3271,7 @@ function refreshRoleCSS() {
     }
     const b = roleBlocked();
     st.textContent = 'body.role-restricted button[data-act="' + b.join('"],body.role-restricted button[data-act="') + '"]{display:none!important}'
+        + 'body.role-restricted.mgr-nohistory #tabbar [data-tab="history"]{display:none!important}'
         + 'body.role-restricted.mgr-nobenefit #tabbar [data-tab="benefit"],body.role-restricted.mgr-nostats #tabbar [data-tab="stats"],body.role-restricted.mgr-noproducts #tabbar [data-tab="products"]{display:none!important}'
         + '';
 }
@@ -3235,27 +3281,39 @@ function isRestricted() { return appRole !== 'owner'; }
 function isLimitedRole() { return appRole === 'cashier' || appRole === 'guest'; }
 let appUser = { name: '', role: 'owner' };
 const ROLE_LABEL = { owner: 'Propriétaire', admin: 'Administrateur', manager: 'Gérant', cashier: 'Caissier', guest: 'Déconnecté' };
+function cloudActionAllowed(act) {
+    if (appRole === 'owner') return true;
+    if (act === 'openbenefitbox') return hasCloudPermission('cash.view') || hasCloudPermission('cash.manage');
+    return !CLOUD_ACTION_PERMISSIONS[act] || hasCloudPermission(CLOUD_ACTION_PERMISSIONS[act]);
+}
 function roleBlocked() {
-    if (appRole === 'manager')
-        return managerBlocked();
-    return MANAGER_BLOCKED_BASE.concat(...Object.values(MANAGER_PERM_ACTS));
+    if (appRole === 'owner') return [];
+    return Object.keys(CLOUD_ACTION_PERMISSIONS).filter(act => !cloudActionAllowed(act));
+}
+function tabAllowed(tab) {
+    if (appRole === 'owner') return true;
+    if (tab === 'sell') return hasCloudPermission('sales.create');
+    if (tab === 'products') return hasCloudPermission('products.view') || hasCloudPermission('products.create') || hasCloudPermission('products.edit') || hasCloudPermission('products.delete') || hasCloudPermission('stock.manage');
+    if (tab === 'history') return hasCloudPermission('sales.view') || hasCloudPermission('credits.view') || hasCloudPermission('credits.collect') || hasCloudPermission('credits.edit');
+    if (tab === 'benefit') return hasCloudPermission('profits.view') || hasCloudPermission('expenses.view') || hasCloudPermission('expenses.manage') || hasCloudPermission('cash.view') || hasCloudPermission('cash.manage') || hasCloudPermission('losses.manage');
+    if (tab === 'stats') return hasCloudPermission('reports.view');
+    return false;
 }
 function applyRole() {
     document.body.classList.toggle('role-restricted', isRestricted());
     document.body.classList.toggle('role-manager', isManager());
-    const pm = managerPerms(), lim = isLimitedRole();
-    const noB = isRestricted() && (lim || !pm.benefits), noS = isRestricted() && (lim || !pm.stats), noP = isRestricted() && lim;
+    const noB = isRestricted() && !tabAllowed('benefit');
+    const noS = isRestricted() && !tabAllowed('stats');
+    const noP = isRestricted() && !tabAllowed('products');
+    const noH = isRestricted() && !tabAllowed('history');
     document.body.classList.toggle('mgr-nobenefit', noB);
     document.body.classList.toggle('mgr-nostats', noS);
     document.body.classList.toggle('mgr-noproducts', noP);
-    if ((currentTab === 'benefit' && noB) || (currentTab === 'stats' && noS) || (currentTab === 'products' && noP))
-        currentTab = 'sell';
+    document.body.classList.toggle('mgr-nohistory', noH);
+    if (!tabAllowed(currentTab)) currentTab = ['sell','history','products','benefit','stats'].find(tabAllowed) || 'sell';
     refreshRoleCSS();
     renderTopbar();
-    try {
-        render();
-    }
-    catch (e) { }
+    try { render(); } catch (e) { }
 }
 /* ---------- COMPTES : administrateurs, gérants, caissiers ---------- */
 function accountsList() { db.settings = db.settings || {}; db.settings.accounts = Array.isArray(db.settings.accounts) ? db.settings.accounts : []; return db.settings.accounts; }
@@ -3364,6 +3422,7 @@ function roleBadge(r) {
 // Déconnexion de l'espace de travail Supabase uniquement ; le verrouillage PIN reste indépendant.
 function doLogout() {
     var _a;
+    cloudPermissions = {};
     (_a = document.getElementById('credit-confirm')) === null || _a === void 0 ? void 0 : _a.remove();
     try { closeModal(); } catch (e) { }
     if (typeof window.MonMaquisCloudLogout === 'function') {
@@ -3380,7 +3439,6 @@ function openAccount() {
     if (admin) {
         if (pinSet())
             list += row(db.settings.ownerName || 'Administrateur principal', 'owner', 'Compte principal', 'main');
-        accountsList().forEach(a => { list += row(a.name, a.role, 'Créé le ' + new Date(a.createdAt || Date.now()).toLocaleDateString('fr-FR'), 'a:' + a.id); });
     }
     const ov = openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
@@ -3468,37 +3526,47 @@ function openCloudEmployeeRights(userId, username, role, back) {
         { title: 'Produits et stocks', items: [['products.view','Consulter les produits'],['products.create','Ajouter des produits'],['products.edit','Modifier les produits'],['products.delete','Supprimer des produits'],['stock.manage','Gérer les stocks et casiers']] },
         { title: 'Pertes et dépenses', items: [['losses.manage','Enregistrer les pertes'],['expenses.view','Consulter les dépenses'],['expenses.manage','Ajouter et modifier les dépenses']] },
         { title: 'Caisse et résultats', items: [['cash.view','Consulter la caisse'],['cash.manage','Effectuer les opérations de caisse'],['profits.view','Consulter les bénéfices'],['reports.view','Consulter les statistiques et rapports']] },
-        { title: 'Administration', items: [['settings.manage','Modifier les paramètres'],['employees.manage','Gérer les comptes employés']] }
+        { title: 'Administration', items: [['settings.manage','Modifier les paramètres'],['employees.manage','Gérer les comptes employés (propriétaire uniquement)']] }
     ];
-    const defaults = {};
-    groups.forEach(g => g.items.forEach(([key]) => { defaults[key] = role === 'manager' ? !['employees.manage','settings.manage'].includes(key) : ['sales.create','sales.view','credits.view','credits.collect','products.view','stock.manage'].includes(key); }));
-    const ov = openOverlay(`<div style="text-align:left;max-height:78vh;overflow:auto;padding-right:2px"><div style="font-size:18px;font-weight:900;color:#102b55">⚙️ Autorisations de l’employé</div><div style="font-size:13px;color:#64748b;font-weight:700;margin:5px 0 12px">${esc(username)} · ${esc(ROLE_LABEL[role] || role)}</div><div id="cloud-rights-status" style="font-size:12px;color:#64748b;font-weight:700;margin-bottom:8px">Chargement des autorisations…</div>${groups.map(g => `<section style="margin-top:12px;padding:10px;border:1px solid #e5eaf2;border-radius:12px"><div style="font-size:13px;font-weight:900;color:#102b55;margin-bottom:7px">${g.title}</div>${g.items.map(([key,label]) => `<label style="display:flex;align-items:center;gap:9px;padding:7px 2px;font-size:13px;font-weight:700;color:#334155"><input type="checkbox" data-cloud-permission="${key}" style="width:18px;height:18px;accent-color:#2563eb">${label}</label>`).join('')}</section>`).join('')}<button type="button" id="cloud-rights-save" style="width:100%;margin-top:13px;padding:13px;border:0;border-radius:11px;background:#059669;color:white;font-weight:900;font-size:14px">Enregistrer les autorisations</button><button type="button" id="cloud-rights-back" style="width:100%;margin-top:8px;padding:11px;border:1px solid #cbd5e1;border-radius:11px;background:white;color:#142b45;font-weight:800">Retour</button></div>`);
+    const defaults = cloudDefaultPermissions(role);
+    const ov = openOverlay(`<div style="text-align:left;max-height:78vh;overflow:auto;padding-right:2px"><div style="font-size:18px;font-weight:900;color:#102b55">⚙️ Autorisations de l’employé</div><div style="font-size:13px;color:#64748b;font-weight:700;margin:5px 0 12px">${esc(username)} · ${esc(ROLE_LABEL[role] || role)}</div><div id="cloud-rights-status" style="font-size:12px;color:#64748b;font-weight:700;margin-bottom:8px">Chargement des autorisations…</div>${groups.map(g => `<section style="margin-top:12px;padding:10px;border:1px solid #e5eaf2;border-radius:12px"><div style="font-size:13px;font-weight:900;color:#102b55;margin-bottom:7px">${g.title}</div>${g.items.map(([key,label]) => `<label style="display:flex;align-items:center;gap:9px;padding:7px 2px;font-size:13px;font-weight:700;color:#334155"><input type="checkbox" data-cloud-permission="${key}" style="width:18px;height:18px;accent-color:#2563eb">${label}</label>`).join('')}</section>`).join('')}<button type="button" id="cloud-rights-save" style="width:100%;margin-top:13px;padding:13px;border:0;border-radius:11px;background:#059669;color:white;font-weight:900;font-size:14px">Enregistrer les autorisations</button><button type="button" id="cloud-rights-back" style="width:100%;margin-top:8px;padding:11px;border:1px solid #cbd5e1;border-radius:11px;background:white;color:#142b45;font-weight:800">Retour</button></div>`, null, true);
     const status = ov.querySelector('#cloud-rights-status');
     const checks = [...ov.querySelectorAll('[data-cloud-permission]')];
-    const apply = rights => checks.forEach(c => { c.checked = Object.prototype.hasOwnProperty.call(rights || {}, c.dataset.cloudPermission) ? !!rights[c.dataset.cloudPermission] : !!defaults[c.dataset.cloudPermission]; });
-    checks.forEach(c => c.disabled = true);
+    const apply = rights => checks.forEach(c => { c.checked = c.dataset.cloudPermission === 'employees.manage' ? false : (Object.prototype.hasOwnProperty.call(rights || {}, c.dataset.cloudPermission) ? !!rights[c.dataset.cloudPermission] : !!defaults[c.dataset.cloudPermission]); });
+    checks.forEach(c => { c.disabled = true; if (c.dataset.cloudPermission === 'employees.manage') { c.checked = false; c.disabled = true; } });
+    let rightsClosed = false;
+    const returnToAccount = () => {
+        if (rightsClosed) return;
+        rightsClosed = true;
+        ov.style.opacity = '0';
+        ov.style.transition = 'opacity 120ms ease';
+        window.setTimeout(() => { ov.remove(); if (back) back(); }, 125);
+    };
     (async () => {
         try {
             if (typeof window.MonMaquisGetEmployeePermissions !== 'function') throw new Error('La fonction des autorisations doit être activée sur le serveur Supabase.');
             const result = await window.MonMaquisGetEmployeePermissions(userId);
+            if (rightsClosed || !ov.isConnected) return;
             apply(result.permissions || {});
             status.textContent = 'Autorisations chargées. Modifie les cases puis enregistre.';
-            checks.forEach(c => c.disabled = false);
-        } catch (e) { apply({}); status.textContent = e.message || 'Impossible de charger les autorisations.'; }
+            checks.forEach(c => { if (c.dataset.cloudPermission !== 'employees.manage') c.disabled = false; });
+        } catch (e) { if (rightsClosed || !ov.isConnected) return; apply({}); status.textContent = e.message || 'Impossible de charger les autorisations.'; }
     })();
     ov.querySelector('#cloud-rights-save').onclick = async () => {
         const btn = ov.querySelector('#cloud-rights-save');
-        if (checks.some(c => c.disabled)) { toast('Les autorisations ne sont pas encore disponibles sur le serveur.'); return; }
+        if (checks.some(c => c.dataset.cloudPermission !== 'employees.manage' && c.disabled)) { toast('Les autorisations ne sont pas encore disponibles sur le serveur.'); return; }
         const permissions = {}; checks.forEach(c => permissions[c.dataset.cloudPermission] = c.checked);
         btn.disabled = true; btn.textContent = 'Enregistrement…';
         try {
             if (typeof window.MonMaquisSetEmployeePermissions !== 'function') throw new Error('La fonction d’enregistrement des autorisations doit être activée sur le serveur Supabase.');
+            permissions['employees.manage'] = false;
             await window.MonMaquisSetEmployeePermissions(userId, permissions);
+            if (rightsClosed || !ov.isConnected) return;
             toast('Autorisations de ' + username + ' enregistrées.');
-            ov.remove(); if (back) back();
+            returnToAccount();
         } catch (e) { toast(e.message || 'Enregistrement impossible.'); btn.disabled = false; btn.textContent = 'Enregistrer les autorisations'; }
     };
-    ov.querySelector('#cloud-rights-back').onclick = () => { ov.remove(); if (back) back(); };
+    ov.querySelector('#cloud-rights-back').onclick = returnToAccount;
 }
 function openSupabaseEmployeeForm(back) {
     let role = 'manager';
@@ -4270,6 +4338,8 @@ function vxCreditHTML(s) {
     return `<div class="vx-credit"><div class="vx-crow"><span>${got > 0 ? 'Acompte ' + money(got) + ' · ' : ''}Reste dû</span><b>${money(rem)}</b></div>${hist}<div class="vx-cbtns">${btn('markcreditpaid', '✓ Tout régler', '#15803d', '#fff')}${btn('partialpay', '＋ Acompte', '#fff', '#15803d', '#15803d')}</div></div>`;
 }
 function renderHistory() {
+    const canSales = appRole === 'owner' || hasCloudPermission('sales.view');
+    const canCredits = appRole === 'owner' || hasCloudPermission('credits.view') || hasCloudPermission('credits.collect') || hasCloudPermission('credits.edit');
     const active = displayCampaign();
     const campaigns = (db.campaigns || []).slice().sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
     const numbered = campaigns.filter(c => c.status !== 'queued');
@@ -4284,7 +4354,7 @@ function renderHistory() {
         const pending = creditRemaining(s) > 0, isCredit = s.payment === 'Crédit';
         const m = PAY[s.payment] || ['💳', '#e2e8f0', '#334155'];
         const label = s.payment === 'Mobile Money' ? 'Wave' : (s.payment || 'Non précisé');
-        const chip = `<span class="vx-chip" style="background:${m[1]};color:${m[2]}">${m[0]} ${esc(label)}${isCredit && s.debtorName ? ' · ' + esc(s.debtorName) : ''}</span>`;
+        const chip = `<span class="vx-chip" style="background:${m[1]};color:${m[2]}">${m[0]} ${esc(label)}${isCredit && canCredits && s.debtorName ? ' · ' + esc(s.debtorName) : ''}</span>`;
         const mine = (i) => !c || !(s.items || []).some(x => x && x.campaignId) || String(i.campaignId || s.campaignId || '') === String(c.id);
         const allCamps = [...new Set((s.items || []).map(i => String(i.campaignId || '')).filter(Boolean))];
         const split = c && allCamps.length > 1;
@@ -4294,7 +4364,7 @@ function renderHistory() {
       <div class="vx-sale-top"><span class="vx-time">${time}</span>${chip}<b class="vx-total">${money(split ? saleShareFor(s, c) : s.total)}</b></div>
       ${split ? `<div class="vx-split">Vente partagée entre ${allCamps.length} campagnes · total ${money(s.total)}</div>` : ''}
       <div class="vx-items">${items}</div>
-      ${isCredit ? vxCreditHTML(s) : ''}
+      ${isCredit && canCredits ? vxCreditHTML(s) : ''}
     </div>`;
     };
     const salesList = (list, c) => list.length ? groupByDay(list, s => saleCard(s, c), { pendingFirst: true }) : '<div class="vx-empty">Aucune vente pour le moment.</div>';
@@ -4333,13 +4403,12 @@ function renderHistory() {
     const tile = (l, v, sub, col) => `<div class="vx-tile"><div class="vx-tl">${l}</div><div class="vx-tv" style="color:${col}">${v}</div><div class="vx-ts">${sub}</div></div>`;
     return `
     <div class="hdr"><h1>Ventes</h1></div>
-    ${backupBannerHTML()}
-    ${pendingOrdersHTML()}
-    ${pendingCreditsHTML()}
-    <section id="vx">
+    ${canSales ? backupBannerHTML() + pendingOrdersHTML() : ''}
+    ${canCredits ? pendingCreditsHTML() : ''}
+    ${canSales ? `<section id="vx">
       <div class="vx-tiles">
         ${tile("Aujourd'hui", money(todayCash), todaySales.length + ' vente' + (todaySales.length > 1 ? 's' : ''), '#15803d')}
-        ${tile('Crédit dû', money(pendAll), pendingDebtorCount() + ' client' + (pendingDebtorCount() > 1 ? 's' : ''), pendAll > 0 ? '#c2410c' : '#64748b')}
+        ${canCredits ? tile('Crédit dû', money(pendAll), pendingDebtorCount() + ' client' + (pendingDebtorCount() > 1 ? 's' : '') + ' débiteur' + (pendingDebtorCount() > 1 ? 's' : ''), pendAll > 0 ? '#c2410c' : '#64748b') : ''}
       </div>
       <div class="vx-tiles" style="margin-top:12px">
         ${openList.length ? openList.map(c => tile(saleLabel(c), money(campaignCollectedRevenue(c)), 'en cours', '#102b55')).join('') : tile(active ? saleLabel(active) : 'Campagne', active ? money(campaignCollectedRevenue(active)) : '—', 'encaissé', '#102b55')}
@@ -4349,7 +4418,7 @@ function renderHistory() {
       ${ongoing.join('')}
       ${doneHTML}
       ${(!ongoing.length && !done.length) ? '<div class="vx-empty">Aucune vente enregistrée.</div>' : ''}
-    </section>`;
+    </section>` : (!canCredits ? '<div class="vx-empty">Aucune rubrique disponible pour ce compte.</div>' : '')}`;
 }
 /* ---------- ONGLET BÉNÉFICE ---------- */
 function getSaleProfit(sale) {
@@ -4581,13 +4650,13 @@ function benDashboardHTML() {
     <div style="display:flex;gap:8px;margin:14px 0 6px">${pill('day', 'Jour')}${pill('week', 'Semaine')}${pill('month', 'Mois')}</div>
     <div class="s" style="margin:0 2px 10px;text-transform:capitalize">${esc(r.label)}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      ${tile('Crédit en attente', money(pend), debtors.length + ' client' + (debtors.length > 1 ? 's' : '') + ' débiteur' + (debtors.length > 1 ? 's' : ''), '#b45309')}
-      ${tile('Dépenses', money(st.expenses), st.exps.length + ' charge' + (st.exps.length > 1 ? 's' : '') + ' enregistrée' + (st.exps.length > 1 ? 's' : ''), '#dc2626')}
+      ${(appRole === 'owner' || hasCloudPermission('credits.view')) ? tile('Crédit en attente', money(pend), debtors.length + ' client' + (debtors.length > 1 ? 's' : '') + ' débiteur' + (debtors.length > 1 ? 's' : ''), '#b45309') : ''}
+      ${(appRole === 'owner' || hasCloudPermission('expenses.view') || hasCloudPermission('expenses.manage')) ? tile('Dépenses', money(st.expenses), st.exps.length + ' charge' + (st.exps.length > 1 ? 's' : '') + ' enregistrée' + (st.exps.length > 1 ? 's' : ''), '#dc2626') : ''}
     </div>
-    <div class="two" style="margin-top:20px"><button type="button" class="btn primary" data-act="expenseadd" style="white-space:nowrap">＋ Dépense</button><button type="button" class="btn" data-act="benpdf" style="white-space:nowrap;background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod === 'day' ? 'jour' : benPeriod === 'week' ? '7 jours' : 'mois'}</button></div>
+    <div class="two" style="margin-top:20px">${(appRole === 'owner' || hasCloudPermission('expenses.manage')) ? '<button type="button" class="btn primary" data-act="expenseadd" style="white-space:nowrap">＋ Dépense</button>' : ''}<button type="button" class="btn" data-act="benpdf" style="white-space:nowrap;background:#7c3aed;border-color:#7c3aed;color:#fff">📄 Bilan PDF · ${benPeriod === 'day' ? 'jour' : benPeriod === 'week' ? '7 jours' : 'mois'}</button></div>
 
-    ${benSection('ben-sec-exp', '💸 Dépenses', st.exps.length ? money(st.expenses) : 'Aucune', benExpensesHTML(r, st))}
-    ${benSection('ben-sec-mov', '🔁 Prélèvements et pertes', (wdSum(r) === 'Aucun' && lossSum(r) === 'Aucune' ? '<span style="white-space:nowrap">Aucun mouvement</span>' : [wdSum(r) !== 'Aucun' ? '<span style="white-space:nowrap">Prélèvements ' + wdSum(r) + '</span>' : '', lossSum(r) !== 'Aucune' ? '<span style="white-space:nowrap">Pertes ' + lossSum(r) + '</span>' : ''].join('')), withdrawalsBoxHTML(r) + '<div style="height:12px"></div>' + lossesBoxHTML(r))}
+    ${(appRole === 'owner' || hasCloudPermission('expenses.view') || hasCloudPermission('expenses.manage')) ? benSection('ben-sec-exp', '💸 Dépenses', st.exps.length ? money(st.expenses) : 'Aucune', benExpensesHTML(r, st)) : ''}
+    ${(appRole === 'owner' || hasCloudPermission('cash.view') || hasCloudPermission('cash.manage') || hasCloudPermission('losses.manage')) ? benSection('ben-sec-mov', '🔁 Prélèvements et pertes', (wdSum(r) === 'Aucun' && lossSum(r) === 'Aucune' ? '<span style="white-space:nowrap">Aucun mouvement</span>' : [wdSum(r) !== 'Aucun' && (appRole === 'owner' || hasCloudPermission('cash.view')) ? '<span style="white-space:nowrap">Prélèvements ' + wdSum(r) + '</span>' : '', lossSum(r) !== 'Aucune' && (appRole === 'owner' || hasCloudPermission('losses.manage')) ? '<span style="white-space:nowrap">Pertes ' + lossSum(r) + '</span>' : ''].join('')), (appRole === 'owner' || hasCloudPermission('cash.view') || hasCloudPermission('cash.manage') ? withdrawalsBoxHTML(r) : '') + ((appRole === 'owner' || hasCloudPermission('losses.manage')) ? '<div style="height:12px"></div>' + lossesBoxHTML(r) : '')) : ''}
 
     `;
 }
@@ -5765,6 +5834,17 @@ function renderBenefit() {
     refreshDerived();
     db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
     db.retainedBenefits = Array.isArray(db.retainedBenefits) ? db.retainedBenefits : [];
+    if (appRole !== 'owner' && !hasCloudPermission('profits.view')) {
+        const r = periodRange(benPeriod), st = benStats(r);
+        const canExpenses = hasCloudPermission('expenses.view') || hasCloudPermission('expenses.manage');
+        const canCash = hasCloudPermission('cash.view') || hasCloudPermission('cash.manage');
+        const canLosses = hasCloudPermission('losses.manage');
+        return `<div class="hdr"><h1>Gestion financière</h1></div>
+          ${canCash ? '<button class="btn ma-caisse full" data-act="openbenefitbox">💰 Ma Caisse</button>' : ''}
+          ${canExpenses ? `<div class="sec-title" style="margin-top:16px">💸 Dépenses</div>${benExpensesHTML(r, st)}` : ''}
+          ${canLosses ? `<div class="sec-title" style="margin-top:16px">📉 Pertes</div>${lossesBoxHTML(r)}` : ''}
+          ${!canCash && !canExpenses && !canLosses ? '<div class="empty">Aucune rubrique financière autorisée.</div>' : ''}`;
+    }
     const active = displayCampaign();
     const campaigns = (db.campaigns || []).slice().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     const ordered = (db.campaigns || []).slice().sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
@@ -7184,6 +7264,7 @@ document.addEventListener('click', e => {
     if (el) {
         const act = el.dataset.act;
         const id = el.dataset.id;
+        if (act === 'editproduct' && (hasCloudPermission('products.view') || hasCloudPermission('products.create')) && !hasCloudPermission('products.edit')) return;
         if (isRestricted() && roleBlocked().includes(act)) {
             toast('🔒 Réservé à l’administrateur');
             return;
@@ -7611,6 +7692,7 @@ document.addEventListener('click', e => {
     }
     const tab = e.target.closest('[data-tab]');
     if (tab) {
+        if (!tabAllowed(tab.dataset.tab)) { toast('🔒 Cette rubrique n’est pas autorisée pour ce compte.'); return; }
         if (currentTab === tab.dataset.tab)
             return;
         currentTab = tab.dataset.tab;
@@ -7926,6 +8008,7 @@ else {
         const u = session.user || {};
         const role = ['owner', 'manager', 'cashier'].includes(u.role) ? u.role : 'cashier';
         appRole = role;
+        cloudPermissions = (u.permissions && typeof u.permissions === 'object') ? Object.assign({}, u.permissions) : {};
         appUser = { name: u.username || 'Utilisateur', role, key: 'cloud' };
         applyRole();
         // Sur chaque appareil connecté, demander le PIN local avant de laisser utiliser les rubriques.
