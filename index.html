@@ -7848,12 +7848,12 @@ else {
     window.MonMaquisGetEmployeePermissions = async function (user_id) {
         if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut consulter les autorisations.');
         if (!user_id) throw new Error('Identifiant de compte invalide.');
-        return await callFunction(MM_AUTH_URL, { action: 'get_employee_permissions', user_id });
+        return await callFunction(MM_AUTH_URL, { action: 'get_permissions', user_id });
     };
     window.MonMaquisSetEmployeePermissions = async function (user_id, permissions) {
         if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut modifier les autorisations.');
         if (!user_id || !permissions || typeof permissions !== 'object') throw new Error('Autorisations invalides.');
-        return await callFunction(MM_AUTH_URL, { action: 'set_employee_permissions', user_id, permissions });
+        return await callFunction(MM_AUTH_URL, { action: 'save_permissions', user_id, permissions });
     };
     window.MonMaquisCloudLogout = async function () {
         try {
