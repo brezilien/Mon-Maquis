@@ -3498,7 +3498,7 @@ function openAccount() {
                     try {
                         if (typeof window.MonMaquisDeleteEmployee !== 'function') throw new Error('La fonction de suppression Supabase doit être activée sur le serveur.');
                         await window.MonMaquisDeleteEmployee(id);
-                        toast('Compte « ' + username + ' » supprimé de Supabase.');
+                        toast('Compte employé supprimé avec succès.');
                         await paintCloudProfiles();
                     } catch (e) { toast(e.message || 'Suppression impossible.'); btn.disabled = false; btn.textContent = 'Supprimer'; }
                 });
@@ -3562,7 +3562,7 @@ function openCloudEmployeeRights(userId, username, role, back) {
             permissions['employees.manage'] = false;
             await window.MonMaquisSetEmployeePermissions(userId, permissions);
             if (rightsClosed || !ov.isConnected) return;
-            toast('Autorisations de ' + username + ' enregistrées.');
+            toast('Autorisations mises à jour avec succès.');
             returnToAccount();
         } catch (e) { toast(e.message || 'Enregistrement impossible.'); btn.disabled = false; btn.textContent = 'Enregistrer les autorisations'; }
     };
@@ -3625,7 +3625,7 @@ function openSupabaseEmployeeForm(back) {
         try {
             await window.MonMaquisCreateEmployee(username, password, role);
             ov.remove();
-            toast('✅ Compte ' + (role === 'manager' ? 'Gérant' : 'Caissier') + ' « ' + username + ' » créé sur Supabase.');
+            toast('Compte employé créé avec succès.');
             if (back) back();
         }
         catch (e) {
@@ -7264,7 +7264,7 @@ document.addEventListener('click', e => {
     if (el) {
         const act = el.dataset.act;
         const id = el.dataset.id;
-        if (act === 'editproduct' && (hasCloudPermission('products.view') || hasCloudPermission('products.create')) && !hasCloudPermission('products.edit')) return;
+        if (act === 'editproduct' && (hasCloudPermission('products.view') || hasCloudPermission('products.create')) && !hasCloudPermission('products.edit')) { toast('🔒 Modification réservée à l’administrateur.'); return; }
         if (isRestricted() && roleBlocked().includes(act)) {
             toast('🔒 Réservé à l’administrateur');
             return;
