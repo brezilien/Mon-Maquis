@@ -3353,7 +3353,7 @@ function renderTopbar() {
         const v = document.getElementById('view');
         v.parentNode.insertBefore(t, v);
     }
-    const nm = (appUser && appUser.name) || ROLE_LABEL[appRole] || '';
+    const nm = appRole === 'owner' ? ((db.settings && db.settings.ownerName) || (appUser && appUser.name) || ROLE_LABEL[appRole] || '') : ((appUser && appUser.name) || ROLE_LABEL[appRole] || '');
     const rc = { owner: '#15803d', manager: '#7c3aed', cashier: '#b45309', guest: '#64748b' }[appRole] || '#15803d';
     t.innerHTML = `<button type="button" data-act="account" aria-label="Mon compte">${avatarHTML(photoOf(myKey()), 30, rc, "av")}<span class="nm">${esc(nm.length > 14 ? nm.slice(0, 13) + '…' : nm)}</span>${nm === (ROLE_LABEL[appRole] || '') ? '' : `<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole] || '')}</span>`}</button>`;
 }
@@ -3361,39 +3361,36 @@ function roleBadge(r) {
     const m = { owner: ['#dcfce7', '#15803d'], admin: ['#dcfce7', '#15803d'], manager: ['#ede9fe', '#6d28d9'], cashier: ['#ffedd5', '#b45309'] }[r] || ['#e2e8f0', '#475569'];
     return `<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:900;background:${m[0]};color:${m[1]};white-space:nowrap">${esc(ROLE_LABEL[r] || r)}</span>`;
 }
+// Déconnexion de l'espace de travail Supabase uniquement ; le verrouillage PIN reste indépendant.
 function doLogout() {
     var _a;
     (_a = document.getElementById('credit-confirm')) === null || _a === void 0 ? void 0 : _a.remove();
-    try {
-        closeModal();
+    try { closeModal(); } catch (e) { }
+    if (typeof window.MonMaquisCloudLogout === 'function') {
+        window.MonMaquisCloudLogout();
+        return;
     }
-    catch (e) { }
-    appRole = 'guest';
-    appUser = { name: '', role: 'guest' };
-    currentTab = 'sell';
-    applyRole();
-    showLockScreen();
+    toast('La déconnexion Supabase n’est pas disponible.');
 }
 function openAccount() {
     const admin = appRole === 'owner';
-    const me = (appUser && appUser.name) || ROLE_LABEL[appRole];
+    const me = appRole === 'owner' ? ((db.settings && db.settings.ownerName) || (appUser && appUser.name) || ROLE_LABEL[appRole]) : ((appUser && appUser.name) || ROLE_LABEL[appRole]);
     const row = (name, role, sub, onId) => `<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span data-photo="${onId}" title="Changer la photo" style="flex:none;display:inline-flex">${avatarHTML(photoOf(onId), 42, roleColor(role))}</span><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(name)}</b><span style="display:block;margin-top:4px">${roleBadge(role)}</span><span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:#64748b">${sub}</span></span></span><span style="color:#94a3b8;font-weight:900;font-size:18px">›</span></button>`;
     let list = '';
     if (admin) {
         if (pinSet())
             list += row(db.settings.ownerName || 'Administrateur principal', 'owner', 'Compte principal', 'main');
-        if (db.settings.managerPinHash)
-            list += row(db.settings.managerName || 'Gérant', 'manager', 'Code du gérant', 'mgr');
         accountsList().forEach(a => { list += row(a.name, a.role, 'Créé le ' + new Date(a.createdAt || Date.now()).toLocaleDateString('fr-FR'), 'a:' + a.id); });
     }
     const ov = openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
     <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()), 76, roleColor(appRole))}${myKey() ? '<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>' : ''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey() ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey()) ? 'Changer' : 'Ajouter'} la photo</button>${photoOf(myKey()) ? '<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>' : ''}</div>` : ''}</div>
-    ${pinSet() ? `<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter</button>` : ''}
+    ${pinSet() ? `<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter de l’espace de travail</button>` : ''}
     ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Gestion des comptes Supabase</div>
       <div style="margin:6px 0 9px;padding:10px 12px;border-radius:12px;background:#eff6ff;color:#1e40af;font-size:12px;font-weight:700;line-height:1.45">Les nouveaux comptes Gérant et Caissier sont créés sur le serveur Supabase et peuvent se connecter sur les appareils autorisés.</div>
       <button type="button" id="ac-cloud-create" style="width:100%;padding:13px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:900;font-size:15px;margin-top:4px">＋ Créer un compte employé</button>
-      ${pinSet() ? `<button type="button" id="ac-rights" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;font-weight:800;font-size:14px;margin-top:8px">⚙️ Droits du gérant</button>` : ''}` : ''}
+      <div id="ac-cloud-list" style="margin-top:12px"><div style="font-size:12px;color:#64748b;font-weight:700">Chargement des profils Supabase…</div></div>
+      <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#f5f3ff;color:#5b21b6;font-size:12px;font-weight:700;line-height:1.45">Les autorisations se règlent individuellement pour chaque compte employé Supabase.</div>` : ''}
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:10px">Fermer</button>
   </div>`);
     const q = s => ov.querySelector(s);
@@ -3410,10 +3407,49 @@ function openAccount() {
     ov.querySelectorAll('[data-photo]').forEach(b => b.onclick = e => { e.stopPropagation(); e.preventDefault(); const k = b.dataset.photo; pickPhoto(d => { setPhotoOf(k, d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); }); });
     if (q('#ac-pin'))
         q('#ac-pin').onclick = () => { ov.remove(); createPin(openAccount); };
-    if (q('#ac-rights'))
-        q('#ac-rights').onclick = () => { ov.remove(); openManagerAccount(openAccount); };
     if (q('#ac-cloud-create'))
         q('#ac-cloud-create').onclick = () => { ov.remove(); openSupabaseEmployeeForm(openAccount); };
+    if (admin && q('#ac-cloud-list')) {
+        const listBox = q('#ac-cloud-list');
+        const paintCloudProfiles = async () => {
+            listBox.innerHTML = '<div style="font-size:12px;color:#64748b;font-weight:700">Chargement des profils Supabase…</div>';
+            try {
+                if (typeof window.MonMaquisListEmployees !== 'function') throw new Error('La fonction de liste Supabase doit être activée sur le serveur.');
+                const result = await window.MonMaquisListEmployees();
+                const members = Array.isArray(result.members) ? result.members : (Array.isArray(result.users) ? result.users : []);
+                if (!members.length) {
+                    listBox.innerHTML = '<div style="padding:12px;border:1px solid #e5eaf2;border-radius:12px;color:#64748b;font-size:12px;font-weight:700">Aucun compte employé Supabase trouvé.</div>';
+                    return;
+                }
+                listBox.innerHTML = '<div style="font-size:12px;font-weight:900;color:#64748b;text-transform:uppercase;margin-bottom:6px">Profils enregistrés sur Supabase</div>' + members.map(m => {
+                    const username = String(m.username || m.name || 'Utilisateur');
+                    const role = String(m.role || 'cashier');
+                    const safeName = esc(username);
+                    const roleText = roleBadge(role);
+                    const id = String(m.user_id || m.id || '');
+                    return `<div style="padding:10px;border:1px solid #e5eaf2;border-radius:12px;margin-top:7px;background:#fff"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div style="min-width:0"><b style="display:block;color:#102b55;overflow-wrap:anywhere">${safeName}</b><div style="margin-top:4px">${roleText}</div></div><button type="button" data-cloud-delete="${esc(id)}" data-cloud-username="${safeName}" style="flex:none;padding:8px 10px;border:0;border-radius:9px;background:#fee2e2;color:#b91c1c;font-weight:900;font-size:12px">Supprimer</button></div><button type="button" data-cloud-rights="${esc(id)}" data-cloud-rights-username="${safeName}" data-cloud-role="${esc(role)}" style="width:100%;margin-top:9px;padding:9px 10px;border:1px solid #ddd6fe;border-radius:9px;background:#f5f3ff;color:#6d28d9;font-weight:900;font-size:12px">⚙️ Gérer les autorisations</button></div>`;
+                }).join('');
+                listBox.querySelectorAll('[data-cloud-rights]').forEach(btn => btn.onclick = () => {
+                    openCloudEmployeeRights(btn.dataset.cloudRights, btn.dataset.cloudRightsUsername || 'Employé', btn.dataset.cloudRole || 'cashier', openAccount);
+                });
+                listBox.querySelectorAll('[data-cloud-delete]').forEach(btn => btn.onclick = async () => {
+                    const id = btn.dataset.cloudDelete;
+                    const username = btn.dataset.cloudUsername || 'ce compte';
+                    if (!id || !confirm('Supprimer définitivement le compte employé « ' + username + ' » de Supabase ? Cette action empêchera sa prochaine connexion.')) return;
+                    btn.disabled = true; btn.textContent = 'Suppression…';
+                    try {
+                        if (typeof window.MonMaquisDeleteEmployee !== 'function') throw new Error('La fonction de suppression Supabase doit être activée sur le serveur.');
+                        await window.MonMaquisDeleteEmployee(id);
+                        toast('Compte « ' + username + ' » supprimé de Supabase.');
+                        await paintCloudProfiles();
+                    } catch (e) { toast(e.message || 'Suppression impossible.'); btn.disabled = false; btn.textContent = 'Supprimer'; }
+                });
+            } catch (e) {
+                listBox.innerHTML = '<div style="padding:10px;border:1px solid #fecaca;border-radius:12px;background:#fff7f7;color:#b91c1c;font-size:12px;font-weight:700">' + esc(e.message || 'Impossible de charger les profils Supabase.') + '</div>';
+            }
+        };
+        paintCloudProfiles();
+    }
     ov.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => {
         const k = b.dataset.ac;
         ov.remove();
@@ -3424,6 +3460,45 @@ function openAccount() {
         else
             openAccountForm(k.slice(2), openAccount);
     });
+}
+function openCloudEmployeeRights(userId, username, role, back) {
+    const groups = [
+        { title: 'Ventes', items: [['sales.create','Effectuer des ventes'],['sales.view','Consulter les ventes'],['sales.cancel','Annuler une vente']] },
+        { title: 'Crédits clients', items: [['credits.view','Consulter les crédits'],['credits.collect','Encaisser un crédit'],['credits.edit','Modifier les crédits']] },
+        { title: 'Produits et stocks', items: [['products.view','Consulter les produits'],['products.create','Ajouter des produits'],['products.edit','Modifier les produits'],['products.delete','Supprimer des produits'],['stock.manage','Gérer les stocks et casiers']] },
+        { title: 'Pertes et dépenses', items: [['losses.manage','Enregistrer les pertes'],['expenses.view','Consulter les dépenses'],['expenses.manage','Ajouter et modifier les dépenses']] },
+        { title: 'Caisse et résultats', items: [['cash.view','Consulter la caisse'],['cash.manage','Effectuer les opérations de caisse'],['profits.view','Consulter les bénéfices'],['reports.view','Consulter les statistiques et rapports']] },
+        { title: 'Administration', items: [['settings.manage','Modifier les paramètres'],['employees.manage','Gérer les comptes employés']] }
+    ];
+    const defaults = {};
+    groups.forEach(g => g.items.forEach(([key]) => { defaults[key] = role === 'manager' ? !['employees.manage','settings.manage'].includes(key) : ['sales.create','sales.view','credits.view','credits.collect','products.view','stock.manage'].includes(key); }));
+    const ov = openOverlay(`<div style="text-align:left;max-height:78vh;overflow:auto;padding-right:2px"><div style="font-size:18px;font-weight:900;color:#102b55">⚙️ Autorisations de l’employé</div><div style="font-size:13px;color:#64748b;font-weight:700;margin:5px 0 12px">${esc(username)} · ${esc(ROLE_LABEL[role] || role)}</div><div id="cloud-rights-status" style="font-size:12px;color:#64748b;font-weight:700;margin-bottom:8px">Chargement des autorisations…</div>${groups.map(g => `<section style="margin-top:12px;padding:10px;border:1px solid #e5eaf2;border-radius:12px"><div style="font-size:13px;font-weight:900;color:#102b55;margin-bottom:7px">${g.title}</div>${g.items.map(([key,label]) => `<label style="display:flex;align-items:center;gap:9px;padding:7px 2px;font-size:13px;font-weight:700;color:#334155"><input type="checkbox" data-cloud-permission="${key}" style="width:18px;height:18px;accent-color:#2563eb">${label}</label>`).join('')}</section>`).join('')}<button type="button" id="cloud-rights-save" style="width:100%;margin-top:13px;padding:13px;border:0;border-radius:11px;background:#059669;color:white;font-weight:900;font-size:14px">Enregistrer les autorisations</button><button type="button" id="cloud-rights-back" style="width:100%;margin-top:8px;padding:11px;border:1px solid #cbd5e1;border-radius:11px;background:white;color:#142b45;font-weight:800">Retour</button></div>`);
+    const status = ov.querySelector('#cloud-rights-status');
+    const checks = [...ov.querySelectorAll('[data-cloud-permission]')];
+    const apply = rights => checks.forEach(c => { c.checked = Object.prototype.hasOwnProperty.call(rights || {}, c.dataset.cloudPermission) ? !!rights[c.dataset.cloudPermission] : !!defaults[c.dataset.cloudPermission]; });
+    checks.forEach(c => c.disabled = true);
+    (async () => {
+        try {
+            if (typeof window.MonMaquisGetEmployeePermissions !== 'function') throw new Error('La fonction des autorisations doit être activée sur le serveur Supabase.');
+            const result = await window.MonMaquisGetEmployeePermissions(userId);
+            apply(result.permissions || {});
+            status.textContent = 'Autorisations chargées. Modifie les cases puis enregistre.';
+            checks.forEach(c => c.disabled = false);
+        } catch (e) { apply({}); status.textContent = e.message || 'Impossible de charger les autorisations.'; }
+    })();
+    ov.querySelector('#cloud-rights-save').onclick = async () => {
+        const btn = ov.querySelector('#cloud-rights-save');
+        if (checks.some(c => c.disabled)) { toast('Les autorisations ne sont pas encore disponibles sur le serveur.'); return; }
+        const permissions = {}; checks.forEach(c => permissions[c.dataset.cloudPermission] = c.checked);
+        btn.disabled = true; btn.textContent = 'Enregistrement…';
+        try {
+            if (typeof window.MonMaquisSetEmployeePermissions !== 'function') throw new Error('La fonction d’enregistrement des autorisations doit être activée sur le serveur Supabase.');
+            await window.MonMaquisSetEmployeePermissions(userId, permissions);
+            toast('Autorisations de ' + username + ' enregistrées.');
+            ov.remove(); if (back) back();
+        } catch (e) { toast(e.message || 'Enregistrement impossible.'); btn.disabled = false; btn.textContent = 'Enregistrer les autorisations'; }
+    };
+    ov.querySelector('#cloud-rights-back').onclick = () => { ov.remove(); if (back) back(); };
 }
 function openSupabaseEmployeeForm(back) {
     let role = 'manager';
@@ -3919,13 +3994,11 @@ function openPinMenu() {
     const ov = openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:12px">🔒 Code PIN</div>
     <button type="button" id="pin-change" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px">Changer le code</button>
     <button type="button" id="pin-name-btn" style="width:100%;padding:13px;border-radius:12px;border:0;background:#0f766e;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Modifier mon nom</button>
-    <button type="button" id="pin-mgr" style="width:100%;padding:13px;border-radius:12px;border:0;background:#b45309;color:#fff;font-weight:800;font-size:15px;margin-top:8px">👤 Code du gérant${db.settings.managerPinHash ? ' (activé)' : ''}</button>
     <button type="button" id="pin-rec" style="width:100%;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Nouveau code de récupération</button>
     <button type="button" id="pin-remove" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Supprimer le code</button>
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:8px">Fermer</button>`);
     ov.querySelector('#pin-change').onclick = () => { ov.remove(); createPin(openPinMenu); };
     ov.querySelector('#pin-name-btn').onclick = () => { ov.remove(); editOwnerName(openPinMenu); };
-    ov.querySelector('#pin-mgr').onclick = () => { ov.remove(); openManagerAccount(openPinMenu); };
     ov.querySelector('#pin-rec').onclick = () => { ov.remove(); const rec = newRecoveryCode(); saveDB(); showRecoveryCode(rec, openPinMenu); };
     ov.querySelector('#pin-remove').onclick = () => {
         ov.remove();
@@ -5867,9 +5940,8 @@ function renderStats() {
     </div>
     <div class="list" style="margin-top:12px;padding:12px">
       <div class="s" style="text-align:center;font-weight:700">Version installée : v${APP_VERSION}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+      <div style="display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px">
         <button class="btn full" id="upd-btn" data-act="checkupdate" style="margin:0;min-height:58px;padding:8px 6px;font-size:13px;line-height:1.25">🔄 Rechercher une mise à jour</button>
-        <button class="btn full" data-act="manageraccount" style="margin:0;min-height:58px;padding:8px 6px;font-size:13px;line-height:1.25;background:#7c3aed;border-color:#7c3aed;color:#fff">👤 Compte gérant${db.settings.managerPinHash ? ' ✓' : ''}</button>
       </div>
       <div id="upd-status" style="margin-top:8px;text-align:center;font-size:13px;font-weight:800;min-height:18px">${window.mmUpdOffer && window.mmNewVer ? window.mmUpdOffer(window.mmNewVer) : ''}</div>
     </div>
@@ -7414,9 +7486,6 @@ document.addEventListener('click', e => {
             case 'pinsettings':
                 pinSettings();
                 break;
-            case 'manageraccount':
-                managerAccountEntry();
-                break;
             case 'pasteimport':
                 openPasteImport();
                 break;
@@ -7766,6 +7835,41 @@ else {
         if (!['manager', 'cashier'].includes(role))
             throw new Error('Type de compte non autorisé.');
         return await callFunction(MM_AUTH_URL, { action: 'create_employee', username, password, role });
+    };
+    window.MonMaquisListEmployees = async function () {
+        if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut consulter les comptes employés.');
+        return await callFunction(MM_AUTH_URL, { action: 'list_employees' });
+    };
+    window.MonMaquisDeleteEmployee = async function (user_id) {
+        if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut supprimer un compte employé.');
+        if (!user_id) throw new Error('Identifiant de compte invalide.');
+        return await callFunction(MM_AUTH_URL, { action: 'delete_employee', user_id });
+    };
+    window.MonMaquisGetEmployeePermissions = async function (user_id) {
+        if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut consulter les autorisations.');
+        if (!user_id) throw new Error('Identifiant de compte invalide.');
+        return await callFunction(MM_AUTH_URL, { action: 'get_employee_permissions', user_id });
+    };
+    window.MonMaquisSetEmployeePermissions = async function (user_id, permissions) {
+        if (!session || !session.access_token || !session.user || session.user.role !== 'owner') throw new Error('Seul le propriétaire peut modifier les autorisations.');
+        if (!user_id || !permissions || typeof permissions !== 'object') throw new Error('Autorisations invalides.');
+        return await callFunction(MM_AUTH_URL, { action: 'set_employee_permissions', user_id, permissions });
+    };
+    window.MonMaquisCloudLogout = async function () {
+        try {
+            if (syncTimer) clearTimeout(syncTimer);
+            syncPaused = true;
+            clearSession();
+            appRole = 'guest';
+            appUser = { name: '', role: 'guest' };
+            currentTab = 'sell';
+            applyRole();
+            try { closeModal(); } catch (e) { }
+            if (loginLayer) { loginLayer.remove(); loginLayer = null; }
+            showLogin('Session Supabase fermée. Connecte-toi avec un autre compte.');
+        } catch (e) {
+            toast('Impossible de fermer la session Supabase : ' + (e.message || 'erreur'));
+        }
     };
     function normalizeCloudData(value) {
         if (!value || typeof value !== 'object' || Array.isArray(value))
