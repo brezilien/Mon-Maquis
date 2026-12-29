@@ -919,7 +919,8 @@ input,select,textarea{font-size:16px!important}
 #view .products-list .row .product-sale-status.hors-vente{color:#ea580c!important}
 #view .products-list .row .arrow,#view .products-list .row:nth-child(odd) .arrow{color:#94a3b8!important}
 #view .products-list .row .ic,#view .products-list .row:nth-child(odd) .ic{background:#f1f5f9!important;color:#142b45!important}
-#topbar{display:flex;justify-content:flex-end;max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 0}
+#topbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 0}
+#topbar .welcome{margin-right:auto;min-width:0;color:#64748b;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #topbar button{display:flex;align-items:center;gap:7px;background:#fff;border:1.5px solid #e5eaf2;border-radius:999px;padding:4px 12px 4px 4px;box-shadow:0 1px 4px rgba(15,23,42,.08);color:#102b55;font-weight:900;font-size:13px;min-height:38px}
 #topbar .av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
 #topbar .nm{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3358,7 +3359,8 @@ function renderTopbar() {
     }
     const nm = appRole === 'owner' ? ((db.settings && db.settings.ownerName) || (appUser && appUser.name) || ROLE_LABEL[appRole] || '') : ((appUser && appUser.name) || ROLE_LABEL[appRole] || '');
     const rc = { owner: '#15803d', manager: '#7c3aed', cashier: '#b45309', guest: '#64748b' }[appRole] || '#15803d';
-    t.innerHTML = `<button type="button" data-act="account" aria-label="Mon compte">${avatarHTML(photoOf(myKey()), 30, rc, "av")}<span class="nm">${esc(nm.length > 14 ? nm.slice(0, 13) + '…' : nm)}</span>${nm === (ROLE_LABEL[appRole] || '') ? '' : `<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole] || '')}</span>`}</button>`;
+    const welcomeName = (appUser && appUser.name) || nm;
+    t.innerHTML = `<span class="welcome">Bienvenue ${esc(welcomeName)}</span><button type="button" data-act="account" aria-label="Mon compte">${avatarHTML(photoOf(myKey()), 30, rc, "av")}<span class="nm">${esc(nm.length > 14 ? nm.slice(0, 13) + '…' : nm)}</span>${nm === (ROLE_LABEL[appRole] || '') ? '' : `<span class="rl" style="color:${rc}">${esc(ROLE_LABEL[appRole] || '')}</span>`}</button>`;
 }
 function roleBadge(r) {
     const m = { owner: ['#dcfce7', '#15803d'], admin: ['#dcfce7', '#15803d'], manager: ['#ede9fe', '#6d28d9'], cashier: ['#ffedd5', '#b45309'] }[r] || ['#e2e8f0', '#475569'];
@@ -3381,13 +3383,12 @@ function openAccount() {
     const row = (name, role, sub, onId) => `<button type="button" data-ac="${onId}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-top:7px;border:1.5px solid #e5eaf2;border-radius:12px;background:#fff;text-align:left"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span data-photo="${onId}" title="Changer la photo" style="flex:none;display:inline-flex">${avatarHTML(photoOf(onId), 42, roleColor(role))}</span><span style="min-width:0"><b style="display:block;font-size:15px;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(name)}</b><span style="display:block;margin-top:4px">${roleBadge(role)}</span><span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:#64748b">${sub}</span></span></span><span style="color:#94a3b8;font-weight:900;font-size:18px">›</span></button>`;
     let list = '';
     if (admin) {
-        if (pinSet())
-            list += row(db.settings.ownerName || 'Administrateur principal', 'owner', 'Compte principal', 'main');
+        list += row(db.settings.ownerName || appUser?.name || 'Propriétaire', 'owner', 'Compte principal', 'main');
         accountsList().forEach(a => { list += row(a.name, a.role, 'Créé le ' + new Date(a.createdAt || Date.now()).toLocaleDateString('fr-FR'), 'a:' + a.id); });
     }
     const ov = openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
-    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()), 76, roleColor(appRole))}${myKey() ? '<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>' : ''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey() ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey()) ? 'Changer' : 'Ajouter'} la photo</button>${photoOf(myKey()) ? '<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>' : ''}</div>` : ''}</div>
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span style="display:flex;align-items:flex-end;gap:9px"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()), 76, roleColor(appRole))}${myKey() ? '<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>' : ''}</span>${appRole === 'owner' ? '<button type="button" id="ac-name-edit" aria-label="Modifier le nom du propriétaire" title="Modifier le nom" style="width:30px;height:30px;border:0;border-radius:50%;background:#102b55;color:#fff;font-size:15px">✏️</button>' : ''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey() ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey()) ? 'Changer' : 'Ajouter'} la photo</button>${photoOf(myKey()) ? '<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>' : ''}</div>` : ''}</div>
     <button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter de l’espace de travail</button>
     ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Gestion des comptes Supabase</div>
       <div style="margin:6px 0 9px;padding:10px 12px;border-radius:12px;background:#eff6ff;color:#1e40af;font-size:12px;font-weight:700;line-height:1.45">Les nouveaux comptes Gérant et Caissier sont créés sur le serveur Supabase et peuvent se connecter sur les appareils autorisés.</div>
@@ -3400,6 +3401,7 @@ function openAccount() {
     if (q('#ac-out'))
         q('#ac-out').onclick = doLogout;
     const rePaint = () => { ov.remove(); renderTopbar(); openAccount(); };
+    if (q('#ac-name-edit')) q('#ac-name-edit').onclick = () => { ov.remove(); editOwnerName(() => { renderTopbar(); openAccount(); }); };
     const chPh = () => pickPhoto(d => { setPhotoOf(myKey(), d); saveDB(); toast('📷 Photo enregistrée'); rePaint(); });
     if (q('#ac-myphoto') && myKey())
         q('#ac-myphoto').onclick = chPh;
@@ -3890,7 +3892,6 @@ function askPin(onOk) {
 function createPin(back) {
     const ov = openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:4px">Créer un code PIN</div>
     <div class="s" style="margin-bottom:12px">4 à 6 chiffres. Il protège toute l’application (Vendre, Ventes, Produits, Bénéfices, Stats). Un code de récupération te sera donné ensuite.</div>
-    <input id="pin-name" type="text" maxlength="30" autocomplete="off" placeholder="Ton nom (ex. Jean)" value="${esc(db.settings.ownerName || '')}" style="${OV_INPUT};margin-bottom:8px">
     <input id="pin1" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="Nouveau code" style="${OV_INPUT}">
     <input id="pin2" type="password" data-pad="1" inputmode="none" readonly autocomplete="off" maxlength="6" placeholder="Confirmer le code" style="${OV_INPUT};margin-top:8px">
     <div id="ov-err" style="min-height:18px;font-size:12px;font-weight:700;color:#dc2626;margin-top:6px"></div>
@@ -3902,7 +3903,6 @@ function createPin(back) {
         if (a !== b)
             return ovError(ov, 'Les deux codes sont différents');
         db.settings.pinHash = pinHash(a);
-        db.settings.ownerName = ov.querySelector('#pin-name').value.trim();
         const rec = newRecoveryCode();
         saveDB();
         pinKeepAlive();
@@ -4004,12 +4004,10 @@ function openPinMenu() {
         return;
     const ov = openOverlay(`<div style="font-size:17px;font-weight:900;margin-bottom:12px">🔒 Code PIN</div>
     <button type="button" id="pin-change" style="width:100%;padding:13px;border-radius:12px;border:0;background:#102b55;color:#fff;font-weight:800;font-size:15px">Changer le code</button>
-    <button type="button" id="pin-name-btn" style="width:100%;padding:13px;border-radius:12px;border:0;background:#0f766e;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Modifier mon nom</button>
     <button type="button" id="pin-rec" style="width:100%;padding:13px;border-radius:12px;border:0;background:#7c3aed;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Nouveau code de récupération</button>
     <button type="button" id="pin-remove" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:800;font-size:15px;margin-top:8px">Supprimer le code</button>
     <button type="button" id="credit-confirm-no" style="width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px;margin-top:8px">Fermer</button>`);
     ov.querySelector('#pin-change').onclick = () => { ov.remove(); createPin(openPinMenu); };
-    ov.querySelector('#pin-name-btn').onclick = () => { ov.remove(); editOwnerName(openPinMenu); };
     ov.querySelector('#pin-rec').onclick = () => { ov.remove(); const rec = newRecoveryCode(); saveDB(); showRecoveryCode(rec, openPinMenu); };
     ov.querySelector('#pin-remove').onclick = () => {
         ov.remove();
@@ -7987,9 +7985,6 @@ else {
         applyRole();
         // Réafficher le profil après le rendu des rubriques : nom, avatar et statut doivent rester visibles.
         try { renderTopbar(); } catch (e) { }
-        // Confirmation explicite après les messages techniques de synchronisation.
-        const welcomeText = 'Connexion réussie ! Bienvenue ' + appUser.name + ' — ' + (ROLE_LABEL[role] || 'Employé') + '.';
-        setTimeout(() => { if (!document.getElementById('lockscreen')) toast(welcomeText); }, 500);
         // Sur chaque appareil connecté, demander le PIN local avant de laisser utiliser les rubriques.
         if (pinSet())
             showLockScreen();
