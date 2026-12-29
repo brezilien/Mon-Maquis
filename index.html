@@ -7859,9 +7859,12 @@ else {
     let syncBusy = false;
     let syncPaused = false;
     let syncDirty = false;
+    let syncChangeSeq = 0;
     let syncTimer = null;
     let sessionCheckTimer = null;
     let sessionCheckBusy = false;
+    let cloudPollTimer = null;
+    let cloudPollBusy = false;
     let syncState = 'disconnected';
     let loginLayer = null;
     function readSession() {
@@ -7887,15 +7890,19 @@ else {
         catch (e) { }
     }
     async function refreshSession() {
-        if (!session || !session.refresh_token)
-            return false;
+        if (!session || !session.refresh_token) return false;
+        // Une panne réseau ou une erreur 5xx n'est PAS une preuve que la session est invalide.
         const r = await fetch(MM_SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': MM_PUBLISHABLE_KEY },
             body: JSON.stringify({ refresh_token: session.refresh_token })
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok || !d.access_token)
-            return false;
+        if (!r.ok || !d.access_token) {
+            if (r.status === 400 || r.status === 401) return false;
+            const e = new Error(d.msg || d.message || 'Le service de session est temporairement indisponible.');
+            e.status = r.status || 503;
+            throw e;
+        }
         storeSession({ access_token: d.access_token, refresh_token: d.refresh_token || session.refresh_token, user: session.user, expires_at: d.expires_at || 0 });
         return true;
     }
@@ -7903,7 +7910,9 @@ else {
         const notice = message || 'Votre compte a été désactivé. Veuillez contacter le propriétaire.';
         if (syncTimer) clearTimeout(syncTimer);
         if (sessionCheckTimer) clearInterval(sessionCheckTimer);
+        if (cloudPollTimer) clearInterval(cloudPollTimer);
         sessionCheckTimer = null;
+        cloudPollTimer = null;
         syncPaused = true;
         clearSession();
         appRole = 'guest';
@@ -7968,7 +7977,9 @@ else {
         try {
             if (syncTimer) clearTimeout(syncTimer);
             if (sessionCheckTimer) clearInterval(sessionCheckTimer);
+            if (cloudPollTimer) clearInterval(cloudPollTimer);
             sessionCheckTimer = null;
+            cloudPollTimer = null;
             syncPaused = true;
             clearSession();
             appRole = 'guest';
@@ -8047,9 +8058,55 @@ else {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') checkCloudAccountStatus();
     });
+    // Supabase Realtime polling : récupère les changements des autres appareils
+    // sans recharger la page et sans toucher à la session utilisateur.
+    async function pollCloudChanges() {
+        if (cloudPollBusy || !session || !navigator.onLine || syncPaused || syncDirty || syncBusy) return;
+        // Ne pas remplacer les données pendant qu'un formulaire/modal est ouvert.
+        const modal = document.getElementById('modal');
+        if (modal && modal.children && modal.children.length) return;
+        cloudPollBusy = true;
+        try {
+            const remote = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
+            const remoteVersion = Number(remote.version || 0);
+            if (remote.data === null || remote.data === undefined || remoteVersion <= cloudVersion) return;
+            // Si une modification locale est apparue pendant la requête, ne rien écraser.
+            if (syncDirty || localStorage.getItem(DIRTY_KEY) === '1') return;
+            const next = normalizeCloudData(remote.data);
+            db = next;
+            cloudVersion = remoteVersion;
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify(db));
+                localStorage.setItem(VERSION_KEY, String(cloudVersion));
+                localStorage.setItem(INIT_KEY, '1');
+                localStorage.removeItem(DIRTY_KEY);
+            } catch (e) { console.warn('Mon Maquis cache cloud:', e); }
+            await idbSave();
+            refreshDerived();
+            render();
+            try { renderTopbar(); } catch (e) {}
+            window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion, remote: true } }));
+        } catch (e) {
+            if (e.code === 'ACCOUNT_DISABLED') handleDisabledCloudAccount(e.message);
+            else if (e.status !== 401) console.warn('Mon Maquis réception cloud:', e);
+        } finally {
+            cloudPollBusy = false;
+        }
+    }
+    function startCloudRealtimePolling() {
+        if (cloudPollTimer) clearInterval(cloudPollTimer);
+        // Vérification toutes les 3 secondes : latence habituelle de quelques secondes.
+        cloudPollTimer = setInterval(pollCloudChanges, 3000);
+        setTimeout(pollCloudChanges, 500);
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') pollCloudChanges();
+    });
+
     function finishLogin() {
         var _a;
         startCloudAccountChecks();
+        startCloudRealtimePolling();
         if (loginLayer) {
             loginLayer.remove();
             loginLayer = null;
@@ -8074,13 +8131,11 @@ else {
     async function afterLogin() {
         const d = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
         cloudVersion = Number(d.version || 0);
+
+        // Première initialisation uniquement si le serveur ne possède encore aucune copie.
         if (d.data === null || d.data === undefined) {
-            // Premier appareil : initialiser le cloud depuis les données locales existantes.
             syncDirty = true;
-            try {
-                localStorage.setItem(DIRTY_KEY, '1');
-            }
-            catch (e) { }
+            try { localStorage.setItem(DIRTY_KEY, '1'); } catch (e) { }
             const save = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: 0, data: db });
             cloudVersion = Number(save.version || 1);
             syncDirty = false;
@@ -8088,61 +8143,42 @@ else {
                 localStorage.setItem(VERSION_KEY, String(cloudVersion));
                 localStorage.setItem(INIT_KEY, '1');
                 localStorage.removeItem(DIRTY_KEY);
-            }
-            catch (e) { }
+            } catch (e) { }
             finishLogin();
-            toast('✅ Espace connecté — données locales sauvegardées');
+            toast('✅ Espace connecté — première synchronisation effectuée');
             return;
         }
+
         const initialized = localStorage.getItem(INIT_KEY) === '1';
         const wasDirty = localStorage.getItem(DIRTY_KEY) === '1';
         const lastVersion = Number(localStorage.getItem(VERSION_KEY) || 0);
-        // Si le cloud est plus récent que la dernière version locale connue, ne jamais remplacer les données locales automatiquement.
-        // L'utilisateur peut choisir explicitement d'envoyer la copie locale (après restauration de sa sauvegarde vérifiée) vers le cloud.
-        if (wasDirty && lastVersion < cloudVersion) {
-            const useLocal = confirm('Le cloud contient une sauvegarde version ' + cloudVersion + ', mais cet appareil possède des modifications locales non synchronisées.\n\nOK : envoyer les données locales de cet appareil vers le cloud et remplacer cette ancienne sauvegarde.\nAnnuler : conserver les données locales sans rien envoyer et mettre la synchronisation en pause.');
-            if (!useLocal) {
+
+        // Une copie locale en attente ne peut être envoyée que si elle part exactement
+        // de la version actuellement présente dans le cloud. Sinon, aucune copie n'écrase l'autre.
+        if (wasDirty && lastVersion !== cloudVersion) {
+            syncDirty = true;
+            syncPaused = true;
+            try { localStorage.setItem(DIRTY_KEY, '1'); } catch (e) { }
+            finishLogin();
+            toast('⚠️ Deux versions différentes sont présentes. Tes données locales sont conservées et rien n’a été écrasé. Il faut vérifier les données avant de reprendre la synchronisation.');
+            window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
+            return;
+        }
+
+        // Un appareil déjà initialisé et sans modifications en attente reçoit la copie cloud.
+        if (hadLocal && !initialized && !wasDirty) {
+            const useCloud = confirm('Des données existent déjà sur le serveur.\n\nOK : charger les données du serveur sur cet appareil.\nAnnuler : conserver les données locales et mettre la synchronisation en pause.');
+            if (!useCloud) {
                 syncPaused = true;
                 finishLogin();
                 toast('⚠️ Données locales conservées. Synchronisation en pause : aucune donnée envoyée.');
                 return;
             }
-            try {
-                const saved = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: cloudVersion, data: db });
-                cloudVersion = Number(saved.version || cloudVersion + 1);
-                syncDirty = false;
-                try {
-                    localStorage.setItem(VERSION_KEY, String(cloudVersion));
-                    localStorage.setItem(INIT_KEY, '1');
-                    localStorage.removeItem(DIRTY_KEY);
-                }
-                catch (e) { }
-                finishLogin();
-                render();
-                toast('✅ Données locales envoyées au cloud — version ' + cloudVersion);
-                return;
-            }
-            catch (e) {
-                if (e.conflict || e.status === 409) {
-                    syncPaused = true;
-                    finishLogin();
-                    toast('⚠️ Le cloud a changé entre-temps. Données locales conservées, rien n’a été écrasé.');
-                    return;
-                }
-                throw e;
-            }
         }
-        if (hadLocal && !initialized && !wasDirty) {
-            const useCloud = confirm('Des données existent déjà sur le serveur.\n\nOK : charger les données du serveur sur cet appareil.\nAnnuler : conserver les données locales sans les envoyer.');
-            if (!useCloud) {
-                syncPaused = true;
-                finishLogin();
-                toast('⚠️ Données locales conservées. Synchronisation en pause pour éviter un remplacement.');
-                return;
-            }
-        }
+
         if (wasDirty) {
-            cloudVersion = lastVersion;
+            // Ici lastVersion === cloudVersion : le contrôle SQL garantit que la version
+            // ne changera pas silencieusement entre la lecture et l'enregistrement.
             syncDirty = true;
             try {
                 const saved = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: cloudVersion, data: db });
@@ -8152,37 +8188,37 @@ else {
                 localStorage.setItem(INIT_KEY, '1');
                 localStorage.removeItem(DIRTY_KEY);
                 finishLogin();
-                toast('✅ Modifications hors ligne synchronisées');
+                toast('✅ Modifications locales synchronisées');
                 return;
-            }
-            catch (e) {
+            } catch (e) {
                 if (e.conflict || e.status === 409) {
                     syncPaused = true;
+                    syncDirty = true;
+                    try { localStorage.setItem(DIRTY_KEY, '1'); } catch (x) { }
                     finishLogin();
-                    toast('⚠️ Conflit : données locales conservées, aucune donnée écrasée.');
+                    toast('⚠️ Le cloud a changé pendant la synchronisation. Les données locales sont conservées ; aucune donnée n’a été écrasée.');
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
                     return;
                 }
                 throw e;
             }
         }
+
         if (!hadLocal || !initialized || Number(d.version || 0) > lastVersion) {
             db = normalizeCloudData(d.data);
             bootHold = false;
-            try {
-                localStorage.setItem(STORE_KEY, JSON.stringify(db));
-            }
-            catch (e) { }
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { }
             await idbSave();
             refreshDerived();
         }
         cloudVersion = Number(d.version || 0);
         syncDirty = false;
+        syncPaused = false;
         try {
             localStorage.setItem(VERSION_KEY, String(cloudVersion));
             localStorage.setItem(INIT_KEY, '1');
             localStorage.removeItem(DIRTY_KEY);
-        }
-        catch (e) { }
+        } catch (e) { }
         finishLogin();
         render();
         toast('✅ Données synchronisées');
@@ -8191,17 +8227,20 @@ else {
         if (syncBusy || syncPaused || !session || !navigator.onLine || !syncDirty)
             return;
         syncBusy = true;
+        const sendingSeq = syncChangeSeq;
         try {
             const result = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: cloudVersion, data: db });
             cloudVersion = Number(result.version || cloudVersion + 1);
-            syncDirty = false;
+            syncDirty = syncChangeSeq !== sendingSeq;
             try {
                 localStorage.setItem(VERSION_KEY, String(cloudVersion));
                 localStorage.setItem(INIT_KEY, '1');
-                localStorage.removeItem(DIRTY_KEY);
+                if (syncDirty) localStorage.setItem(DIRTY_KEY, '1');
+                else localStorage.removeItem(DIRTY_KEY);
             }
             catch (e) { }
-            window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion } }));
+            window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: syncDirty ? 'pending' : 'synced', version: cloudVersion } }));
+            if (syncDirty) { clearTimeout(syncTimer); syncTimer = setTimeout(pushSnapshot, 350); }
         }
         catch (e) {
             if (e.conflict || e.status === 409) {
@@ -8237,6 +8276,7 @@ else {
     window.MonMaquisSyncQueue = function () {
         if (syncPaused)
             return;
+        syncChangeSeq++;
         syncDirty = true;
         window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'pending', version: cloudVersion } }));
         try {
@@ -8261,11 +8301,41 @@ else {
             clearInterval(t);
             resolve();
         } }, 100); });
-        // Pour respecter le choix du propriétaire : chaque ouverture commence
-        // par l'identifiant et le mot de passe. La session précédente n'est
-        // pas réutilisée automatiquement. Les données locales restent intactes.
-        clearSession();
-        showLogin(navigator.onLine ? '' : 'Connexion Internet requise pour se connecter.');
+        // Restaurer la session locale : un simple rechargement ne doit jamais
+        // déconnecter l'utilisateur. Seule la déconnexion volontaire ou un compte
+        // désactivé ferme la session sur cet appareil.
+        const savedSession = readSession();
+        if (savedSession && savedSession.access_token && savedSession.refresh_token) {
+            session = savedSession;
+            try {
+                await afterLogin();
+            } catch (e) {
+                console.warn('Restauration session Mon Maquis:', e);
+                // Seul un rejet d'authentification explicite invalide la session.
+                // Les erreurs réseau/serveur ne doivent pas déconnecter l'utilisateur.
+                if (e.code === 'ACCOUNT_DISABLED') {
+                    handleDisabledCloudAccount(e.message);
+                } else if (e.status === 401) {
+                    clearSession();
+                    showLogin('Ta session a expiré ou n’est plus valide. Reconnecte-toi.');
+                } else if (e.status === 403) {
+                    storeSession(savedSession);
+                    showLogin(e.message || 'Accès à cet espace refusé. Vérifie ton compte auprès du propriétaire.');
+                } else if (hadLocal) {
+                    storeSession(savedSession);
+                    syncDirty = localStorage.getItem(DIRTY_KEY) === '1';
+                    cloudVersion = Number(localStorage.getItem(VERSION_KEY) || 0);
+                    finishLogin();
+                    toast('⚠️ Service cloud indisponible. Tes données locales sont conservées ; la synchronisation reprendra lorsque le service sera disponible.');
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'offline', version: cloudVersion } }));
+                } else {
+                    storeSession(savedSession);
+                    showLogin('Impossible de charger les données du cloud pour le moment. Réessaie lorsque la connexion sera rétablie.');
+                }
+            }
+        } else {
+            showLogin(navigator.onLine ? '' : 'Connexion Internet requise pour se connecter.');
+        }
     })();
 })();
 </script>
