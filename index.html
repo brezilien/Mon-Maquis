@@ -952,6 +952,9 @@ input,select,textarea{font-size:16px!important}
 .mm-stock-off{background:#ffedd5!important;color:#c2410c!important}
 .mm-stock-total{background:#1b3d70!important;color:#fff!important}
 #tabbar .mm-receipt-icon{margin:0 auto 3px!important}
+
+/* Fenêtres de compte stables : pas de rebond ni de déplacement pendant les modifications. */
+#credit-confirm,#credit-confirm>div,#credit-confirm button{animation:none!important;}
 </style>
 </head>
 <body>
@@ -2167,8 +2170,8 @@ function openOverlay(inner, onBack, sticky) {
     (_a = document.getElementById('credit-confirm')) === null || _a === void 0 ? void 0 : _a.remove();
     const ov = document.createElement('div');
     ov.id = 'credit-confirm';
-    ov.style.cssText = 'position:fixed!important;inset:0;top:0;right:0;bottom:0;left:0;width:100%;height:100vh;height:100dvh;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;overscroll-behavior:contain;transform:none!important';
-    ov.innerHTML = `<div style="background:#fff;color:#142b45;border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4);max-height:90vh;overflow-y:auto">${inner}</div>`;
+    ov.style.cssText = 'position:fixed!important;inset:0;top:0;right:0;bottom:0;left:0;width:100%;height:100vh;height:100dvh;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow:hidden;overscroll-behavior:contain;transform:none!important';
+    ov.innerHTML = `<div style="background:#fff;color:#142b45;border-radius:16px;padding:20px;max-width:340px;width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4);transform:none!important">${inner}</div>`;
     document.body.appendChild(ov);
     ov.querySelectorAll('button').forEach(b => {
         b.addEventListener('pointerdown', () => b.classList.add('pressed'));
@@ -3385,7 +3388,7 @@ function openAccount() {
     const ov = openOverlay(`<div style="text-align:left">
     <div style="font-size:18px;font-weight:900;color:#102b55;margin-bottom:10px">👤 Mon compte</div>
     <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 12px;border-radius:16px;background:#f1f5f9"><span id="ac-myphoto" style="position:relative;display:inline-flex">${avatarHTML(photoOf(myKey()), 76, roleColor(appRole))}${myKey() ? '<span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#102b55;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #f1f5f9">📷</span>' : ''}</span><div style="font-size:12px;font-weight:800;color:#64748b;margin-top:4px">Connecté en tant que</div><div style="font-size:20px;font-weight:900;color:#102b55;overflow-wrap:anywhere;line-height:1.2">${esc(me)}</div>${roleBadge(appRole)}${myKey() ? `<div style="display:flex;gap:8px;margin-top:6px"><button type="button" id="ac-phchange" style="padding:8px 14px;border-radius:10px;border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:13px">📷 ${photoOf(myKey()) ? 'Changer' : 'Ajouter'} la photo</button>${photoOf(myKey()) ? '<button type="button" id="ac-phremove" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fecaca;background:#fff;color:#dc2626;font-weight:900;font-size:13px">🗑 Retirer</button>' : ''}</div>` : ''}</div>
-    ${pinSet() ? `<button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter de l’espace de travail</button>` : ''}
+    <button type="button" id="ac-out" style="width:100%;padding:13px;border-radius:12px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:15px;margin-top:10px">🚪 Se déconnecter de l’espace de travail</button>
     ${admin ? `<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#64748b;text-transform:uppercase;margin:18px 0 2px">Gestion des comptes Supabase</div>
       <div style="margin:6px 0 9px;padding:10px 12px;border-radius:12px;background:#eff6ff;color:#1e40af;font-size:12px;font-weight:700;line-height:1.45">Les nouveaux comptes Gérant et Caissier sont créés sur le serveur Supabase et peuvent se connecter sur les appareils autorisés.</div>
       <button type="button" id="ac-cloud-create" style="width:100%;padding:13px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:900;font-size:15px;margin-top:4px">＋ Créer un compte employé</button>
@@ -7984,8 +7987,9 @@ else {
         applyRole();
         // Réafficher le profil après le rendu des rubriques : nom, avatar et statut doivent rester visibles.
         try { renderTopbar(); } catch (e) { }
-        // Confirmation explicite de connexion pour propriétaire, gérant et caissier.
-        toast('Connexion réussie ! Bienvenue ' + appUser.name + ' — ' + (ROLE_LABEL[role] || 'Employé') + '.');
+        // Confirmation explicite après les messages techniques de synchronisation.
+        const welcomeText = 'Connexion réussie ! Bienvenue ' + appUser.name + ' — ' + (ROLE_LABEL[role] || 'Employé') + '.';
+        setTimeout(() => { if (!document.getElementById('lockscreen')) toast(welcomeText); }, 500);
         // Sur chaque appareil connecté, demander le PIN local avant de laisser utiliser les rubriques.
         if (pinSet())
             showLockScreen();
