@@ -1968,6 +1968,15 @@ function animateRenderedContent() {
    RENDU PRINCIPAL
    ========================================================= */
 function render() {
+    if (isCloudEmployee() && !canOpenCloudTab(currentTab)) {
+        const fallback = ['sell','products','history','benefit','stats'].find(canOpenCloudTab);
+        if (fallback) currentTab = fallback;
+        else {
+            const v = document.getElementById('view');
+            if (v) v.innerHTML = '<div class="empty" style="margin:24px 0;padding:20px;text-align:center">Aucune autorisation ne permet actuellement d’ouvrir une rubrique. Contacte le propriétaire.</div>';
+            return;
+        }
+    }
     // Conserver les boîtes de ventes déjà ouvertes lors d'une mise à jour (ex. suppression d'un produit).
     const previouslyOpenDetails = currentTab === 'history'
         ? Array.from(document.querySelectorAll('#view details')).map((d, i) => d.open ? i : -1).filter(i => i >= 0)
@@ -3266,7 +3275,48 @@ function hashStr(str) {
 }
 const pinHash = p => hashStr('mm|' + p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
-let appRole = 'owner';
+// Aucun rôle privilégié n'est actif avant validation de la session Supabase.
+let appRole = 'guest';
+let cloudPermissions = {};
+let appUser = { name: '', role: 'guest', key: '' };
+function isCloudEmployee() { return !!(appUser && appUser.key === 'cloud' && appRole !== 'owner'); }
+function hasCloudPermission(key) {
+    if (!isCloudEmployee()) return true;
+    return cloudPermissions && cloudPermissions[key] === true;
+}
+function canOpenCloudTab(tab) {
+    if (!isCloudEmployee()) return true;
+    if (tab === 'sell') return hasCloudPermission('sales.create');
+    if (tab === 'products') return hasCloudPermission('products.view');
+    if (tab === 'history') return hasCloudPermission('sales.view');
+    if (tab === 'benefit') return hasCloudPermission('profits.view') || hasCloudPermission('cash.view');
+    if (tab === 'stats') return hasCloudPermission('reports.view');
+    return false;
+}
+function cloudPermissionForAction(act) {
+    const map = {
+        salesCreate: ['add','quickminus','quickplus','quickpay','quickvalidate','openwave','copywave','mixopen','mixinc','mixdec','mixpay','mixvalidate','mixclear','opencart','inc','dec','removeitem','pay','validatesale','clearcart','wavepay'],
+        salesView: ['saledetail','receipt','receiptshare','receiptcopy','receiptprint','soldreport'],
+        salesCancel: ['deleteSaleItem','delsale','cancelsale'],
+        creditsView: ['debtoropen','pickdebtor','pickdebtorname','debtorsms','debtorcall','debtorphone','debtordue','backdebtor'],
+        creditsCollect: ['pendingpay','markcreditpaid','partialpay','debtorpayall','debtorpartial'],
+        creditsEdit: ['editdebtor','editdebtorgroup','addorder','pendingadd','pendingcancel'],
+        productsCreate: ['newproduct'], productsEdit: ['editproduct','saveproduct','clearproductimage'],
+        productsDelete: ['delproduct'], stockManage: ['addcrate','removecrate','toggleproduct','removefromcurrentsale','openrestock','closecampaign','confirmclosecampaign','closecampaignid','releaseleftover','startqueued','newcampaign','resetstock'],
+        lossesManage: ['lossadd','losssave','lossdel'], expensesManage: ['expenseadd','expensesave','expensedel'],
+        cashView: ['openbenefitbox'], cashManage: ['withdrawadd','withdrawsave','withdrawdel','cashclose','savecashclose','savecampaignbenefit'],
+        profitsView: ['benperiod','benpdf','bilanday'], reportsView: ['dailyreport'], employeesManage: ['manageraccount'],
+        settingsManage: ['pinsettings','pasteimport','restoreauto','autobackups','autosync','snoozebackup','settings','savesettings','export','import','reset','checkupdate']
+    };
+    const keys = {
+        salesCreate:'sales.create', salesView:'sales.view', salesCancel:'sales.cancel', creditsView:'credits.view',
+        creditsCollect:'credits.collect', creditsEdit:'credits.edit', productsCreate:'products.create', productsEdit:'products.edit',
+        productsDelete:'products.delete', stockManage:'stock.manage', lossesManage:'losses.manage', expensesManage:'expenses.manage',
+        cashView:'cash.view', cashManage:'cash.manage', profitsView:'profits.view', reportsView:'reports.view', employeesManage:'employees.manage', settingsManage:'settings.manage'
+    };
+    for (const group of Object.keys(map)) if (map[group].includes(act)) return keys[group];
+    return '';
+}
 const MANAGER_BLOCKED_BASE = ['manageraccount', 'openrestock', 'withdrawadd', 'withdrawsave', 'withdrawdel', 'closecampaignid', 'closecampaign', 'confirmclosecampaign', 'releaseleftover', 'startqueued', 'lossadd', 'losssave', 'lossdel', 'newproduct', 'editproduct', 'saveproduct', 'addcrate', 'removecrate', 'clearproductimage', 'toggleproduct', 'delproduct', 'removefromcurrentsale', 'deleteSaleItem', 'delsale', 'cancelsale', 'markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial', 'editdebtor', 'editdebtorgroup', 'debtorphone', 'expenseadd', 'expensesave', 'expensedel', 'cashclose', 'savecashclose', 'openbenefitbox', 'savecampaignbenefit', 'newcampaign', 'pinsettings', 'pasteimport', 'restoreauto', 'autobackups', 'autosync', 'savesettings', 'settings', 'export', 'import', 'reset', 'resetstock', 'pendingcancel'];
 const MANAGER_PERM_DEFAULTS = { benefits: true, stats: true, credit: false, cancel: false };
 const MANAGER_PERM_ACTS = { credit: ['markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial'], cancel: ['deleteSaleItem', 'delsale', 'cancelsale'] };
@@ -3285,15 +3335,20 @@ function refreshRoleCSS() {
         document.head.appendChild(st);
     }
     const b = roleBlocked();
-    st.textContent = 'body.role-restricted button[data-act="' + b.join('"],body.role-restricted button[data-act="') + '"]{display:none!important}'
-        + 'body.role-restricted.mgr-nobenefit #tabbar [data-tab="benefit"],body.role-restricted.mgr-nostats #tabbar [data-tab="stats"],body.role-restricted.mgr-noproducts #tabbar [data-tab="products"]{display:none!important}'
-        + '';
+    const cloudActions = ['add','quickminus','quickplus','quickpay','quickvalidate','openwave','copywave','mixopen','mixinc','mixdec','mixpay','mixvalidate','mixclear','opencart','inc','dec','removeitem','pay','validatesale','clearcart','wavepay','saledetail','receipt','receiptshare','receiptcopy','receiptprint','soldreport','deleteSaleItem','delsale','cancelsale','debtoropen','pickdebtor','pickdebtorname','debtorsms','debtorcall','debtorphone','debtordue','backdebtor','pendingpay','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','addorder','pendingadd','pendingcancel','newproduct','editproduct','saveproduct','clearproductimage','delproduct','addcrate','removecrate','toggleproduct','removefromcurrentsale','openrestock','closecampaign','confirmclosecampaign','closecampaignid','releaseleftover','startqueued','newcampaign','lossadd','losssave','lossdel','expenseadd','expensesave','expensedel','openbenefitbox','withdrawadd','withdrawsave','withdrawdel','cashclose','savecashclose','pinsettings','pasteimport','restoreauto','autobackups','autosync','snoozebackup','settings','savesettings','export','import','reset','checkupdate'];
+    const deniedCloudActions = isCloudEmployee() ? cloudActions.filter(a => { const k = cloudPermissionForAction(a); return k && !hasCloudPermission(k); }) : [];
+    const hiddenCloudCss = deniedCloudActions.map(a => 'body.mm-cloud-authenticated [data-act="' + a + '"]{display:none!important}').join('');
+    st.textContent = 'body.role-restricted:not(.mm-cloud-authenticated) button[data-act="' + b.join('"],body.role-restricted button[data-act="') + '"]{display:none!important}'
+        + 'body.role-restricted:not(.mm-cloud-authenticated).mgr-nobenefit #tabbar [data-tab="benefit"],body.role-restricted:not(.mm-cloud-authenticated).mgr-nostats #tabbar [data-tab="stats"],body.role-restricted:not(.mm-cloud-authenticated).mgr-noproducts #tabbar [data-tab="products"]{display:none!important}'
+        + 'body.cloud-no-sell #tabbar [data-tab="sell"],body.cloud-no-history #tabbar [data-tab="history"]{display:none!important}'
+        + 'body:not(.mm-cloud-authenticated) #topbar,body:not(.mm-cloud-authenticated) #view,body:not(.mm-cloud-authenticated) #tabbar{visibility:hidden!important}'
+        + 'body.mm-cloud-authenticated #topbar,body.mm-cloud-authenticated #view,body.mm-cloud-authenticated #tabbar{visibility:visible!important}'
+        + hiddenCloudCss;
 }
 refreshRoleCSS();
 function isManager() { return appRole === 'manager'; }
 function isRestricted() { return appRole !== 'owner'; }
 function isLimitedRole() { return appRole === 'cashier' || appRole === 'guest'; }
-let appUser = { name: '', role: 'owner' };
 const ROLE_LABEL = { owner: 'Propriétaire', admin: 'Administrateur', manager: 'Gérant', cashier: 'Caissier', guest: 'Déconnecté' };
 function roleBlocked() {
     if (appRole === 'manager')
@@ -3304,18 +3359,22 @@ function applyRole() {
     document.body.classList.toggle('role-restricted', isRestricted());
     document.body.classList.toggle('role-manager', isManager());
     const pm = managerPerms(), lim = isLimitedRole();
-    const noB = isRestricted() && (lim || !pm.benefits), noS = isRestricted() && (lim || !pm.stats), noP = isRestricted() && lim;
+    const cloudEmp = isCloudEmployee();
+    const noB = cloudEmp ? (!hasCloudPermission('profits.view') && !hasCloudPermission('cash.view')) : isRestricted() && (lim || !pm.benefits);
+    const noS = cloudEmp ? !hasCloudPermission('reports.view') : isRestricted() && (lim || !pm.stats);
+    const noP = cloudEmp ? !hasCloudPermission('products.view') : isRestricted() && lim;
     document.body.classList.toggle('mgr-nobenefit', noB);
     document.body.classList.toggle('mgr-nostats', noS);
     document.body.classList.toggle('mgr-noproducts', noP);
-    if ((currentTab === 'benefit' && noB) || (currentTab === 'stats' && noS) || (currentTab === 'products' && noP))
-        currentTab = 'sell';
+    document.body.classList.toggle('cloud-no-sell', cloudEmp && !hasCloudPermission('sales.create'));
+    document.body.classList.toggle('cloud-no-history', cloudEmp && !hasCloudPermission('sales.view'));
+    document.body.classList.toggle('cloud-no-cash', cloudEmp && !hasCloudPermission('cash.view'));
+    if (!canOpenCloudTab(currentTab)) {
+        currentTab = ['sell','products','history','benefit','stats'].find(canOpenCloudTab) || 'sell';
+    }
     refreshRoleCSS();
     renderTopbar();
-    try {
-        render();
-    }
-    catch (e) { }
+    try { render(); } catch (e) { }
 }
 /* ---------- COMPTES : administrateurs, gérants, caissiers ---------- */
 function accountsList() { db.settings = db.settings || {}; db.settings.accounts = Array.isArray(db.settings.accounts) ? db.settings.accounts : []; return db.settings.accounts; }
@@ -3574,7 +3633,7 @@ function openCloudEmployeeRights(userId, username, role, back) {
         try {
             if (typeof window.MonMaquisSetEmployeePermissions !== 'function') throw new Error('La fonction d’enregistrement des autorisations doit être activée sur le serveur Supabase.');
             await window.MonMaquisSetEmployeePermissions(userId, permissions);
-            toast('Autorisations accordées avec succès.');
+            toast('Autorisations enregistrées. Elles seront appliquées à la prochaine connexion de cet employé.');
             ov.remove(); if (back) back();
         } catch (e) { toast(e.message || 'Enregistrement impossible.'); btn.disabled = false; btn.textContent = 'Enregistrer les autorisations'; }
     };
@@ -5838,6 +5897,9 @@ function benSection(id, title, summaryRight, inner) {
     return `<details id="${id}" ${boxOpen[id] ? 'open' : ''} style="margin-top:12px;background:#fff;border:1.5px solid #e5eaf2;border-radius:14px;padding:0 12px"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0;list-style:none"><div style="min-width:0"><div style="font-weight:900;font-size:15px;color:#102b55;white-space:nowrap">${title}</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:13px;font-weight:800;color:#64748b">${summaryRight}</div></div><span style="font-size:16px;color:#64748b;flex:none">⌄</span></summary><div style="padding-bottom:12px">${inner}</div></details>`;
 }
 function renderBenefit() {
+    if (isCloudEmployee() && !hasCloudPermission('profits.view') && hasCloudPermission('cash.view')) {
+        return `<div class="hdr"><h1>Bénéfices</h1></div><div class="two" style="margin-top:12px"><button class="btn ma-caisse" data-act="openbenefitbox">💰 Ma Caisse</button></div>`;
+    }
     refreshDerived();
     db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
     db.retainedBenefits = Array.isArray(db.retainedBenefits) ? db.retainedBenefits : [];
@@ -7263,7 +7325,15 @@ document.addEventListener('click', e => {
     if (el) {
         const act = el.dataset.act;
         const id = el.dataset.id;
-        if (isRestricted() && roleBlocked().includes(act)) {
+        if (isCloudEmployee()) {
+            const requiredPermission = cloudPermissionForAction(act);
+            if (requiredPermission && !hasCloudPermission(requiredPermission)) {
+                toast('🔒 Autorisation refusée. Contacte le propriétaire.');
+                return;
+            }
+            // Les autorisations cloud remplacent les anciennes restrictions génériques du rôle.
+        }
+        if (!isCloudEmployee() && isRestricted() && roleBlocked().includes(act)) {
             toast('🔒 Réservé à l’administrateur');
             return;
         }
@@ -7693,6 +7763,10 @@ document.addEventListener('click', e => {
     }
     const tab = e.target.closest('[data-tab]');
     if (tab) {
+        if (isCloudEmployee() && !canOpenCloudTab(tab.dataset.tab)) {
+            toast('🔒 Tu ne disposes pas de cette autorisation.');
+            return;
+        }
         if (currentTab === tab.dataset.tab)
             return;
         currentTab = tab.dataset.tab;
@@ -7915,8 +7989,10 @@ else {
         cloudPollTimer = null;
         syncPaused = true;
         clearSession();
+        document.body.classList.remove('mm-cloud-authenticated');
+        cloudPermissions = {};
         appRole = 'guest';
-        appUser = { name: '', role: 'guest' };
+        appUser = { name: '', role: 'guest', key: '' };
         currentTab = 'sell';
         try { applyRole(); } catch (e) { }
         try { closeModal(); } catch (e) { }
@@ -7982,8 +8058,10 @@ else {
             cloudPollTimer = null;
             syncPaused = true;
             clearSession();
+            document.body.classList.remove('mm-cloud-authenticated');
+            cloudPermissions = {};
             appRole = 'guest';
-            appUser = { name: '', role: 'guest' };
+            appUser = { name: '', role: 'guest', key: '' };
             currentTab = 'sell';
             applyRole();
             try { closeModal(); } catch (e) { }
@@ -8114,7 +8192,9 @@ else {
         const u = session.user || {};
         const role = ['owner', 'manager', 'cashier'].includes(u.role) ? u.role : 'cashier';
         appRole = role;
+        cloudPermissions = role === 'owner' ? {} : (u.permissions && typeof u.permissions === 'object' ? Object.assign({}, u.permissions) : {});
         appUser = { name: u.username || 'Utilisateur', role, key: 'cloud' };
+        document.body.classList.add('mm-cloud-authenticated');
         applyRole();
         // Réafficher le profil après le rendu des rubriques : nom, avatar et statut doivent rester visibles.
         try { renderTopbar(); } catch (e) { }
