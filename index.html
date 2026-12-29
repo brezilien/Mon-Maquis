@@ -959,6 +959,31 @@ input,select,textarea{font-size:16px!important}
 
 /* Fenêtres de compte stables : pas de rebond ni de déplacement pendant les modifications. */
 #credit-confirm,#credit-confirm>div,#credit-confirm button{animation:none!important;}
+
+/* Correctif structurel iPhone : barre compte fixe, contenu défilant sous elle. */
+html{min-height:100%;}
+body{min-height:100dvh;overflow-x:hidden;}
+#topbar{
+  position:fixed!important;top:0!important;left:0!important;right:0!important;
+  width:100%!important;max-width:none!important;height:calc(48px + env(safe-area-inset-top,0px))!important;
+  min-height:calc(48px + env(safe-area-inset-top,0px))!important;
+  padding:calc(env(safe-area-inset-top,0px) + 5px) max(14px,calc((100vw - 720px)/2 + 14px)) 5px!important;
+  z-index:10000!important;background:rgba(248,250,252,.99)!important;
+}
+#view{
+  position:relative!important;max-width:720px!important;margin:0 auto!important;
+  padding:calc(48px + env(safe-area-inset-top,0px) + 8px) 14px calc(78px + env(safe-area-inset-bottom,0px))!important;
+  overflow:visible!important;transform:none!important;
+}
+#view>.hdr:first-child{
+  position:sticky!important;top:calc(48px + env(safe-area-inset-top,0px))!important;
+  z-index:9000!important;margin-top:0!important;
+}
+/* L'animation ne doit pas transformer le conteneur de défilement sur iOS. */
+#view.tab-enter{animation:viewFadeIn .18s ease both!important;transform:none!important;}
+@keyframes viewFadeIn{from{opacity:.86}to{opacity:1}}
+@media(max-width:720px){#view{padding-left:12px!important;padding-right:12px!important}}
+
 </style>
 </head>
 <body>
@@ -7642,6 +7667,8 @@ document.addEventListener('click', e => {
         tabTransition = true;
         render();
         window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
     }
 });
 // Retour visuel immédiat sur tous les éléments interactifs, y compris sur iPhone.
@@ -8001,6 +8028,10 @@ else {
         applyRole();
         // Réafficher le profil après le rendu des rubriques : nom, avatar et statut doivent rester visibles.
         try { renderTopbar(); } catch (e) { }
+        // iOS peut conserver le décalage de la fenêtre de connexion après sa fermeture.
+        const resetAppViewport = () => { try { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e) {} };
+        resetAppViewport();
+        requestAnimationFrame(() => { resetAppViewport(); setTimeout(resetAppViewport, 180); });
         const welcomeName = String(u.username || 'Utilisateur');
         setTimeout(() => { try { toast('Bienvenue ' + welcomeName); } catch (e) { } }, 450);
         // Sur chaque appareil connecté, demander le PIN local avant de laisser utiliser les rubriques.
