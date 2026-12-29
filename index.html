@@ -3416,7 +3416,7 @@ function openAccount() {
             try {
                 if (typeof window.MonMaquisListEmployees !== 'function') throw new Error('La fonction de liste Supabase doit être activée sur le serveur.');
                 const result = await window.MonMaquisListEmployees();
-                const members = Array.isArray(result.members) ? result.members : (Array.isArray(result.users) ? result.users : []);
+                const members = Array.isArray(result.employees) ? result.employees : (Array.isArray(result.members) ? result.members : (Array.isArray(result.users) ? result.users : []));
                 if (!members.length) {
                     listBox.innerHTML = '<div style="padding:12px;border:1px solid #e5eaf2;border-radius:12px;color:#64748b;font-size:12px;font-weight:700">Aucun compte employé Supabase trouvé.</div>';
                     return;
