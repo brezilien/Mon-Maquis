@@ -3122,11 +3122,39 @@ function autoSnapshotNow() {
 }
 function openAutoBackups() {
     modal(`
-    <div class="sheet-h"><h2>🕒 Sauvegarde automatique</h2><button data-act="close">✕</button></div>
-    <div class="s" style="margin:0 0 8px;line-height:1.5">Une sauvegarde est faite automatiquement à chaque modification : une copie par jour est gardée dans l’appareil (7 derniers jours).<br>Dernière sauvegarde automatique : <b>${fmtDT(db.meta && db.meta.lastAutoAt)}</b><br>Dernier fichier enregistré : <b>${fmtDT(db.meta && db.meta.lastExport)}</b></div>
+    <div class="sheet-h"><h2>🗂️ Archives locales</h2><button data-act="close">✕</button></div>
+    <div class="s" style="margin:0 0 8px;line-height:1.5">Une copie locale par jour est conservée sur cet appareil (7 derniers jours).<br>Dernière copie locale : <b>${fmtDT(db.meta && db.meta.lastAutoAt)}</b><br>Dernier fichier enregistré : <b>${fmtDT(db.meta && db.meta.lastExport)}</b></div>
     <div id="autolist"></div>
   `);
     fillAutoList();
+}
+function openAutoSync() {
+    const status = window.MonMaquisGetSyncStatus ? window.MonMaquisGetSyncStatus() : { state: 'checking' };
+    const label = status.state === 'synced' ? 'Synchronisé avec Supabase' : status.state === 'pending' ? 'Modifications en attente d’envoi' : status.state === 'paused' ? 'Synchronisation en pause' : status.state === 'offline' ? 'Hors connexion' : status.state === 'error' ? 'Erreur de synchronisation' : status.state === 'disconnected' ? 'Connexion cloud requise' : 'Vérification de la synchronisation…';
+    const color = status.state === 'synced' ? '#059669' : (status.state === 'error' || status.state === 'paused') ? '#dc2626' : '#d97706';
+    modal(`
+      <div class="sheet-h"><h2>☁️ Synchronisation automatique</h2><button data-act="close">✕</button></div>
+      <div style="padding:12px;border-radius:12px;background:#f1f5f9;margin-bottom:12px">
+        <div style="font-size:13px;color:#475569;margin-bottom:5px">État de la synchronisation</div>
+        <div id="mm-sync-state" style="font-size:16px;font-weight:900;color:${color}">${label}</div>
+        <div id="mm-sync-detail" class="s" style="margin-top:7px;line-height:1.5">Les modifications sont enregistrées sur cet appareil, puis envoyées automatiquement vers Supabase lorsque la connexion Internet est disponible.</div>
+      </div>
+      <div class="s" style="line-height:1.5;margin-bottom:12px">La synchronisation se déclenche automatiquement après chaque modification. En cas de coupure Internet, les données restent sur cet appareil et l’envoi reprend au retour de la connexion. Ne désinstalle pas l’application avant d’avoir confirmé la synchronisation.</div>
+      <button type="button" id="mm-sync-now" class="btn full" style="background:#102b55;border-color:#102b55;color:#fff">↻ Vérifier / synchroniser maintenant</button>
+    `);
+    const refresh = () => {
+      const st = window.MonMaquisGetSyncStatus ? window.MonMaquisGetSyncStatus() : {state:'checking'};
+      const el = document.getElementById('mm-sync-state');
+      const detail = document.getElementById('mm-sync-detail');
+      if (!el) return;
+      const map = {synced:['Synchronisé avec Supabase','#059669','La dernière transmission a été confirmée par le serveur.'],pending:['Modifications en attente d’envoi','#d97706','Les données sont conservées sur cet appareil et attendent leur envoi.'],paused:['Synchronisation en pause','#dc2626','Aucun envoi automatique n’est effectué. Vérifie la connexion ou le conflit avant de reprendre.'],offline:['Hors connexion','#d97706','Les données restent sur cet appareil. La synchronisation reprendra au retour d’Internet.'],error:['Erreur de synchronisation','#dc2626','Les données locales sont conservées. Réessaie lorsque la connexion est stable.'],disconnected:['Connexion cloud requise','#d97706','Connecte-toi à ton espace Mon Maquis pour activer la synchronisation.'],checking:['Vérification de la synchronisation…','#d97706','Patiente pendant la vérification de l’état du cloud.']};
+      const v = map[st.state] || map.checking; el.textContent=v[0]; el.style.color=v[1]; if(detail) detail.textContent=v[2] + (st.version ? ' Version cloud : '+st.version+'.' : '');
+    };
+    refresh();
+    const onStatus = () => refresh();
+    window.addEventListener('monmaquis-sync-status', onStatus);
+    const btn = document.getElementById('mm-sync-now');
+    if (btn) btn.onclick = async () => { btn.disabled=true; btn.textContent='Synchronisation…'; try { if (window.MonMaquisSyncNow) await window.MonMaquisSyncNow(); } finally { btn.disabled=false; btn.textContent='↻ Vérifier / synchroniser maintenant'; refresh(); } };
 }
 function fillAutoList() {
     const box = document.getElementById('autolist');
@@ -3145,7 +3173,7 @@ function fillAutoList() {
         box.innerHTML = autos.length ? autos.map(k => {
             const day = String(k).slice(5).split('-').reverse().join('/');
             return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #e5e5ea"><span style="font-weight:700">${day}</span><button type="button" class="btn sm" data-act="restoreauto" data-id="${esc(k)}">Restaurer</button></div>`;
-        }).join('') : '<div class="s">Aucune sauvegarde automatique pour le moment.</div>';
+        }).join('') : '<div class="s">Aucune archive locale pour le moment.</div>';
     });
 }
 function restoreAuto(key) {
@@ -3172,7 +3200,7 @@ function restoreAuto(key) {
                 refreshDerived();
                 saveDB();
                 render();
-                toast('✅ Sauvegarde automatique restaurée');
+                toast('✅ Archive locale restaurée');
             }
             catch (e) {
                 toast('❌ Sauvegarde illisible');
@@ -3239,7 +3267,7 @@ function hashStr(str) {
 const pinHash = p => hashStr('mm|' + p);
 /* ---------- Rôle GÉRANT : peut vendre et consulter, ne peut rien modifier ---------- */
 let appRole = 'owner';
-const MANAGER_BLOCKED_BASE = ['manageraccount', 'openrestock', 'withdrawadd', 'withdrawsave', 'withdrawdel', 'closecampaignid', 'closecampaign', 'confirmclosecampaign', 'releaseleftover', 'startqueued', 'lossadd', 'losssave', 'lossdel', 'newproduct', 'editproduct', 'saveproduct', 'addcrate', 'removecrate', 'clearproductimage', 'toggleproduct', 'delproduct', 'removefromcurrentsale', 'deleteSaleItem', 'delsale', 'cancelsale', 'markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial', 'editdebtor', 'editdebtorgroup', 'debtorphone', 'expenseadd', 'expensesave', 'expensedel', 'cashclose', 'savecashclose', 'openbenefitbox', 'savecampaignbenefit', 'newcampaign', 'pinsettings', 'pasteimport', 'restoreauto', 'autobackups', 'savesettings', 'settings', 'export', 'import', 'reset', 'resetstock', 'pendingcancel'];
+const MANAGER_BLOCKED_BASE = ['manageraccount', 'openrestock', 'withdrawadd', 'withdrawsave', 'withdrawdel', 'closecampaignid', 'closecampaign', 'confirmclosecampaign', 'releaseleftover', 'startqueued', 'lossadd', 'losssave', 'lossdel', 'newproduct', 'editproduct', 'saveproduct', 'addcrate', 'removecrate', 'clearproductimage', 'toggleproduct', 'delproduct', 'removefromcurrentsale', 'deleteSaleItem', 'delsale', 'cancelsale', 'markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial', 'editdebtor', 'editdebtorgroup', 'debtorphone', 'expenseadd', 'expensesave', 'expensedel', 'cashclose', 'savecashclose', 'openbenefitbox', 'savecampaignbenefit', 'newcampaign', 'pinsettings', 'pasteimport', 'restoreauto', 'autobackups', 'autosync', 'savesettings', 'settings', 'export', 'import', 'reset', 'resetstock', 'pendingcancel'];
 const MANAGER_PERM_DEFAULTS = { benefits: true, stats: true, credit: false, cancel: false };
 const MANAGER_PERM_ACTS = { credit: ['markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial'], cancel: ['deleteSaleItem', 'delsale', 'cancelsale'] };
 function managerPerms() { return Object.assign({}, MANAGER_PERM_DEFAULTS, (db.settings && db.settings.managerPerms) || {}); }
@@ -5970,10 +5998,11 @@ function renderStats() {
 
     <details id="st-reg" class="fold" style="margin-top:22px" ${(boxOpen['st-reg'] || window.mmNewVer) ? 'open' : ''}><summary>⚙️ Réglages, sauvegarde et mise à jour</summary>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin-top:10px">
-      <div class="list" style="margin-top:0;padding:12px;display:flex;flex-direction:column"><div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;letter-spacing:.4px;text-align:center;color:#102b55;margin:2px 0 12px">Sauvegarde</div>
+      <div class="list" style="margin-top:0;padding:12px;display:flex;flex-direction:column"><div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;letter-spacing:.4px;text-align:center;color:#102b55;margin:2px 0 12px">Sauvegarde et synchronisation</div>
         <div style="flex:1;display:flex;flex-direction:column;gap:8px">
           <button class="btn full" data-act="export" style="margin:0;flex:1;min-height:58px;padding:8px 6px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;background:#059669;border-color:#059669;color:#fff">💾 Sauvegarder dans un fichier</button>
-          <button class="btn full" data-act="autobackups" style="margin:0;flex:1;min-height:58px;padding:8px 6px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;background:#102B55;border-color:#102B55;color:#fff">🕒 Sauvegarde automatique</button>
+          <button class="btn full" data-act="autosync" style="margin:0;flex:1;min-height:58px;padding:8px 6px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;background:#102B55;border-color:#102B55;color:#fff">☁️ Synchronisation automatique</button>
+          <button class="btn full" data-act="autobackups" style="margin:0;flex:1;min-height:46px;padding:7px 6px;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2;background:#64748b;border-color:#64748b;color:#fff">🗂️ Archives locales (7 jours)</button>
           <button class="btn full" data-act="import" style="margin:0;flex:1;min-height:58px;padding:8px 6px;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;background:#F97316;border-color:#F97316;color:#fff">⬆️ Importer un fichier</button>
         </div>
         <input type="file" id="importfile" accept=".json,application/json" style="display:none">
@@ -7545,6 +7574,9 @@ document.addEventListener('click', e => {
             case 'autobackups':
                 openAutoBackups();
                 break;
+            case 'autosync':
+                openAutoSync();
+                break;
             case 'snoozebackup':
                 db.meta = db.meta || {};
                 db.meta.snoozeUntil = new Date(Date.now() + 4 * 3600 * 1000).toISOString();
@@ -7830,6 +7862,7 @@ else {
     let syncTimer = null;
     let sessionCheckTimer = null;
     let sessionCheckBusy = false;
+    let syncState = 'disconnected';
     let loginLayer = null;
     function readSession() {
         try {
@@ -8173,6 +8206,7 @@ else {
         catch (e) {
             if (e.conflict || e.status === 409) {
                 syncPaused = true;
+                window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion } }));
                 toast('⚠️ Conflit : un autre appareil a modifié les données. Rien n’a été écrasé.');
             }
             else if (e.status === 401) {
@@ -8180,6 +8214,7 @@ else {
             }
             else {
                 // Les données restent enregistrées localement et seront retentées au retour du réseau.
+                window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'error', version: cloudVersion } }));
                 console.warn('Mon Maquis sync:', e);
             }
         }
@@ -8187,10 +8222,23 @@ else {
             syncBusy = false;
         }
     }
+    window.MonMaquisGetSyncStatus = function () {
+        return { state: !session ? 'disconnected' : !navigator.onLine ? 'offline' : syncPaused ? 'paused' : syncBusy ? 'pending' : syncDirty ? 'pending' : 'synced', version: cloudVersion };
+    };
+    window.MonMaquisSyncNow = async function () {
+        if (!session) { syncState='disconnected'; toast('Connecte-toi à ton espace pour synchroniser.'); return; }
+        if (!navigator.onLine) { syncState='offline'; toast('Pas de connexion Internet. Les données restent sur cet appareil.'); return; }
+        if (syncPaused) { syncState='paused'; toast('Synchronisation en pause : vérifie le conflit ou la connexion avant de reprendre.'); return; }
+        syncDirty = true;
+        try { localStorage.setItem(DIRTY_KEY, '1'); } catch(e) {}
+        await pushSnapshot();
+        if (!syncDirty && !syncPaused) window.dispatchEvent(new CustomEvent('monmaquis-sync-status',{detail:{status:'synced',version:cloudVersion}}));
+    };
     window.MonMaquisSyncQueue = function () {
         if (syncPaused)
             return;
         syncDirty = true;
+        window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'pending', version: cloudVersion } }));
         try {
             localStorage.setItem(DIRTY_KEY, '1');
         }
@@ -8202,8 +8250,7 @@ else {
     };
     window.addEventListener('online', () => { if (session && !syncPaused && syncDirty)
         pushSnapshot(); });
-    window.addEventListener('offline', () => { if (session)
-        toast('Mode hors connexion : données conservées sur cet appareil.'); });
+    window.addEventListener('offline', () => { if (session) { window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'offline', version: cloudVersion } })); toast('Mode hors connexion : données conservées sur cet appareil.'); } });
     // Démarrage : authentification requise avant l'accès aux données de l'application.
     (async () => {
         // Attendre la récupération éventuelle de la copie IndexedDB avant toute synchronisation.
