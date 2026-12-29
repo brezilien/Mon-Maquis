@@ -18,10 +18,10 @@ html{-webkit-text-size-adjust:100%}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   background:#f2f2f7;color:#1c1c1e;font-size:16px;min-height:100vh;
-  padding-bottom:calc(68px + env(safe-area-inset-bottom));
+  padding-bottom:0;
   overscroll-behavior-y:contain;
 }
-#view{padding:8px 14px 72px;max-width:720px;margin:0 auto}
+#view{padding:8px 14px calc(78px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
 h1{font-size:26px;letter-spacing:-.5px;font-weight:700}
 /* En-tête de chaque rubrique : accent corail / orange vif */
 .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;background:#F97316;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 3px 9px rgba(249,115,22,.20)}
@@ -210,7 +210,7 @@ label input:focus{background:#102b55;color:#fff;box-shadow:0 0 0 3px rgba(16,43,
   font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:1200;white-space:nowrap;max-width:90vw;
 }
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#toast.welcome-toast{left:max(14px,calc((100vw - 720px)/2 + 14px));top:calc(env(safe-area-inset-top,0px) + 52px);bottom:auto;transform:translateY(-7px);padding:8px 12px;border-radius:10px;font-size:12px;font-weight:750;background:rgba(16,43,85,.94);box-shadow:0 3px 12px rgba(16,43,85,.18)}
+#toast.welcome-toast{left:max(14px,calc((100vw - 720px)/2 + 14px));top:calc(env(safe-area-inset-top,0px) + 7px);bottom:auto;transform:translateY(-7px);padding:8px 12px;border-radius:10px;font-size:12px;font-weight:750;background:rgba(16,43,85,.94);box-shadow:0 3px 12px rgba(16,43,85,.18)}
 #toast.welcome-toast.show{transform:translateY(0)}
 
 /* ---- Barre d'onglets ---- */
@@ -922,13 +922,13 @@ input,select,textarea{font-size:16px!important}
 #view .products-list .row .arrow,#view .products-list .row:nth-child(odd) .arrow{color:#94a3b8!important}
 #view .products-list .row .ic,#view .products-list .row:nth-child(odd) .ic{background:#f1f5f9!important;color:#142b45!important}
 #topbar{position:sticky;top:0;z-index:1100;display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:720px;min-height:48px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 5px) 14px 5px;background:rgba(248,250,252,.98);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-#view>.hdr:first-child{position:sticky;top:calc(48px + env(safe-area-inset-top,0px));z-index:1050;margin-top:0;margin-bottom:10px;box-shadow:0 3px 9px rgba(249,115,22,.24)}
+#view>.hdr:first-child{position:sticky;top:calc(48px + env(safe-area-inset-top,0px));z-index:1050;margin-top:0;margin-bottom:12px;box-shadow:0 3px 9px rgba(249,115,22,.24)}
 #topbar .welcome{margin-right:auto;min-width:0;color:#64748b;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #topbar button{display:flex;align-items:center;gap:7px;background:#fff;border:1.5px solid #e5eaf2;border-radius:999px;padding:4px 12px 4px 4px;box-shadow:0 1px 4px rgba(15,23,42,.08);color:#102b55;font-weight:900;font-size:13px;min-height:38px}
 #topbar .av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
 #topbar .nm{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topbar .rl{font-size:11px;font-weight:800;white-space:nowrap}
-#view{padding-top:8px}
+#view{padding-top:6px;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 .pay-grp{font-size:12px;font-weight:800;color:#8e8e93;text-transform:uppercase;letter-spacing:.4px;margin:14px 0 6px}
 .pays2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pays2 .pay{padding:13px 6px;font-size:14px;display:flex;align-items:center;justify-content:center;min-height:48px}
@@ -2068,15 +2068,15 @@ function renderSell() {
     <div class="sub">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     ${lowStockBoxHTML(true)}
     <section style="margin-top:18px">
-      <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px">
-        <button type="button" data-act="mixopen" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:14px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(16,43,85,.25)">
+      <div style="display:flex;gap:12px;align-items:stretch;margin:4px 0 16px">
+        <button type="button" data-act="mixopen" style="flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;padding:10px 12px;border:0;border-radius:14px;background:linear-gradient(135deg,#102b55,#1d4ed8);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(16,43,85,.25)">
           <span class="mm-receipt-icon mm-receipt-large" aria-hidden="true">≡</span>
           <span style="flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.15">Commande</span>
           <span style="font-size:18px;opacity:.9">›</span>
         </button>
-        <button type="button" data-act="wavepay" id="wave-pay-btn" aria-label="Payer avec Wave : ouvrir le QR code" style="flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 12px;border:2px solid #08a9e6;border-radius:14px;background:#fff;color:#087fbd;font-weight:900;font-size:14px;line-height:1.1;white-space:nowrap">
+        <button type="button" data-act="wavepay" id="wave-pay-btn" aria-label="Payer avec Wave : ouvrir le QR code" style="flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:8px 12px 8px 14px;border:2px solid #08a9e6;border-radius:14px;background:#fff;color:#087fbd;font-weight:900;font-size:14px;line-height:1.1;white-space:nowrap">
           <span>Encaisser Wave</span>
-          <img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:34px;height:34px;border-radius:50%;object-fit:cover">
+          <img src="${WAVE_LOGO_IMAGE}" alt="Wave" style="width:32px;height:32px;border-radius:50%;object-fit:cover">
         </button>
       </div>
       <input class="search" id="search" placeholder="🔍 Rechercher un produit" value="${esc(searchTerm)}">
