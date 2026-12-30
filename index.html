@@ -3165,7 +3165,7 @@ function openAutoSync() {
       const detail = document.getElementById('mm-sync-detail');
       if (!el) return;
       const map = {synced:['Synchronisé avec Supabase','#059669','La dernière transmission a été confirmée par le serveur.'],pending:['Modifications en attente d’envoi','#d97706','Les données sont conservées sur cet appareil et attendent leur envoi.'],paused:['Synchronisation en pause','#dc2626','Aucun envoi automatique n’est effectué. Vérifie la connexion ou le conflit avant de reprendre.'],offline:['Hors connexion','#d97706','Les données restent sur cet appareil. La synchronisation reprendra au retour d’Internet.'],error:['Erreur de synchronisation','#dc2626','Les données locales sont conservées. Réessaie lorsque la connexion est stable.'],disconnected:['Connexion cloud requise','#d97706','Connecte-toi à ton espace Mon Maquis pour activer la synchronisation.'],checking:['Vérification de la synchronisation…','#d97706','Patiente pendant la vérification de l’état du cloud.']};
-      const v = map[st.state] || map.checking; el.textContent=v[0]; el.style.color=v[1]; if(detail) detail.textContent=v[2] + (st.version ? ' Version cloud : '+st.version+'.' : '');
+      const v = map[st.state] || map.checking; el.textContent=v[0]; el.style.color=v[1]; if(detail) detail.textContent=(st.detail || v[2]) + (st.version ? ' Version cloud : '+st.version+'.' : '');
     };
     refresh();
     const onStatus = () => refresh();
@@ -7956,6 +7956,7 @@ else {
     let cloudPollTimer = null;
     let cloudPollBusy = false;
     let syncState = 'disconnected';
+    let syncPauseReason = '';
     let loginLayer = null;
     function readSession() {
         try {
@@ -8358,12 +8359,56 @@ else {
         }
     }
     window.MonMaquisGetSyncStatus = function () {
-        return { state: !session ? 'disconnected' : !navigator.onLine ? 'offline' : syncPaused ? 'paused' : syncBusy ? 'pending' : syncDirty ? 'pending' : 'synced', version: cloudVersion };
+        return { state: !session ? 'disconnected' : !navigator.onLine ? 'offline' : syncPaused ? 'paused' : syncBusy ? 'pending' : syncDirty ? 'pending' : 'synced', version: cloudVersion, detail: syncPauseReason };
     };
     window.MonMaquisSyncNow = async function () {
         if (!session) { syncState='disconnected'; toast('Connecte-toi à ton espace pour synchroniser.'); return; }
         if (!navigator.onLine) { syncState='offline'; toast('Pas de connexion Internet. Les données restent sur cet appareil.'); return; }
-        if (syncPaused) { syncState='paused'; toast('Synchronisation en pause : vérifie le conflit ou la connexion avant de reprendre.'); return; }
+        if (syncBusy) { toast('Une synchronisation est déjà en cours. Patiente quelques instants.'); return; }
+
+        // Même en pause, le bouton doit d'abord relire la version réelle du cloud.
+        // Il ne doit jamais envoyer une copie locale si les versions divergent.
+        if (syncPaused) {
+            syncState = 'checking';
+            syncPauseReason = 'Vérification de la version cloud en cours…';
+            window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion } }));
+            try {
+                const remote = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
+                const remoteVersion = Number(remote.version || 0);
+                const localVersion = Number(localStorage.getItem(VERSION_KEY) || 0);
+                const localDirty = syncDirty || localStorage.getItem(DIRTY_KEY) === '1';
+                cloudVersion = remoteVersion;
+
+                if (localVersion !== remoteVersion) {
+                    syncPauseReason = localDirty
+                        ? 'Conflit confirmé : la copie locale contient des modifications et la version cloud est différente. Aucune donnée n’a été envoyée ni remplacée. Il faut comparer les deux copies avant de choisir laquelle conserver.'
+                        : 'La version locale (' + localVersion + ') est différente de la version cloud (' + remoteVersion + '). Aucune donnée n’a été remplacée. Il faut choisir explicitement quelle copie conserver avant de reprendre.';
+                    toast('⚠️ ' + syncPauseReason);
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
+                    return;
+                }
+
+                // Les versions sont identiques : la pause peut être levée sans risque de conflit.
+                syncPaused = false;
+                syncPauseReason = '';
+                syncDirty = localDirty;
+                if (syncDirty) {
+                    try { localStorage.setItem(DIRTY_KEY, '1'); } catch (e) { }
+                    await pushSnapshot();
+                } else {
+                    try { localStorage.removeItem(DIRTY_KEY); } catch (e) { }
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion } }));
+                }
+                if (!syncPaused && !syncDirty) toast('✅ Vérification terminée : les versions locale et cloud sont identiques.');
+                return;
+            } catch (e) {
+                syncPauseReason = 'Impossible de vérifier le cloud : ' + (e.message || 'erreur de connexion') + '. Les données locales sont conservées et aucun envoi n’a été effectué.';
+                toast('⚠️ ' + syncPauseReason);
+                window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion } }));
+                return;
+            }
+        }
+
         syncDirty = true;
         try { localStorage.setItem(DIRTY_KEY, '1'); } catch(e) {}
         await pushSnapshot();
