@@ -1993,8 +1993,10 @@ function render() {
         v.innerHTML = renderHistory();
     else if (currentTab === 'benefit')
         v.innerHTML = renderBenefit();
-    else
+    else if (currentTab === 'stats' && (!isCloudEmployee() || hasCloudPermission('reports.view')))
         v.innerHTML = renderStats();
+    else
+        v.innerHTML = '<div class="empty" style="margin:24px 0;padding:20px;text-align:center">Tu ne disposes pas de cette autorisation.</div>';
     if (currentTab === 'history') {
         const updatedDetails = document.querySelectorAll('#view details');
         previouslyOpenDetails.forEach(i => { if (updatedDetails[i])
@@ -3340,7 +3342,7 @@ function refreshRoleCSS() {
     const hiddenCloudCss = deniedCloudActions.map(a => 'body.mm-cloud-authenticated [data-act="' + a + '"]{display:none!important}').join('');
     st.textContent = 'body.role-restricted:not(.mm-cloud-authenticated) button[data-act="' + b.join('"],body.role-restricted button[data-act="') + '"]{display:none!important}'
         + 'body.role-restricted:not(.mm-cloud-authenticated).mgr-nobenefit #tabbar [data-tab="benefit"],body.role-restricted:not(.mm-cloud-authenticated).mgr-nostats #tabbar [data-tab="stats"],body.role-restricted:not(.mm-cloud-authenticated).mgr-noproducts #tabbar [data-tab="products"]{display:none!important}'
-        + 'body.cloud-no-sell #tabbar [data-tab="sell"],body.cloud-no-history #tabbar [data-tab="history"]{display:none!important}'
+        + 'body.cloud-no-sell #tabbar [data-tab="sell"],body.cloud-no-history #tabbar [data-tab="history"],body.cloud-no-products #tabbar [data-tab="products"],body.cloud-no-stats #tabbar [data-tab="stats"],body.cloud-no-benefit #tabbar [data-tab="benefit"]{display:none!important}'
         + 'body:not(.mm-cloud-authenticated) #topbar,body:not(.mm-cloud-authenticated) #view,body:not(.mm-cloud-authenticated) #tabbar{visibility:hidden!important}'
         + 'body.mm-cloud-authenticated #topbar,body.mm-cloud-authenticated #view,body.mm-cloud-authenticated #tabbar{visibility:visible!important}'
         + hiddenCloudCss;
@@ -3368,6 +3370,9 @@ function applyRole() {
     document.body.classList.toggle('mgr-noproducts', noP);
     document.body.classList.toggle('cloud-no-sell', cloudEmp && !hasCloudPermission('sales.create'));
     document.body.classList.toggle('cloud-no-history', cloudEmp && !hasCloudPermission('sales.view'));
+    document.body.classList.toggle('cloud-no-products', cloudEmp && !hasCloudPermission('products.view'));
+    document.body.classList.toggle('cloud-no-stats', cloudEmp && !hasCloudPermission('reports.view'));
+    document.body.classList.toggle('cloud-no-benefit', cloudEmp && !hasCloudPermission('profits.view') && !hasCloudPermission('cash.view'));
     document.body.classList.toggle('cloud-no-cash', cloudEmp && !hasCloudPermission('cash.view'));
     if (!canOpenCloudTab(currentTab)) {
         currentTab = ['sell','products','history','benefit','stats'].find(canOpenCloudTab) || 'sell';
@@ -5898,7 +5903,12 @@ function benSection(id, title, summaryRight, inner) {
 }
 function renderBenefit() {
     if (isCloudEmployee() && !hasCloudPermission('profits.view') && hasCloudPermission('cash.view')) {
-        return `<div class="hdr"><h1>Bénéfices</h1></div><div class="two" style="margin-top:12px"><button class="btn ma-caisse" data-act="openbenefitbox">💰 Ma Caisse</button></div>`;
+        // Accès caisse uniquement : ne jamais rendre les campagnes, bénéfices ou statistiques.
+        // Le bouton reste visible et utilisable avec le seul droit cash.view.
+        return `<div class="hdr"><h1>Bénéfices</h1></div>
+        <div style="display:flex;justify-content:flex-start;margin-top:14px">
+          <button type="button" class="btn ma-caisse" data-act="openbenefitbox" style="display:inline-flex!important;visibility:visible!important;opacity:1!important;min-width:170px">💰 Ma Caisse</button>
+        </div>`;
     }
     refreshDerived();
     db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
