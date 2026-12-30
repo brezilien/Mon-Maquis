@@ -2179,17 +2179,23 @@ function productsListHTML() {
     }).join('') + `</div>`;
 }
 function renderProducts() {
+    const canView = !isCloudEmployee() || hasCloudPermission('products.view');
+    const canCreate = !isCloudEmployee() || hasCloudPermission('products.create');
+    const canRestock = !isCloudEmployee() || hasCloudPermission('stock.manage');
     return `
     <div class="hdr">
       <h1>Produits</h1>
-      <div style="display:flex;gap:8px"><button class="btn sm" data-act="openrestock" style="background:#15803d;color:#fff;border:0">📦 Ravitailler</button><button class="btn primary sm" data-act="newproduct">+ Ajouter</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${canRestock ? '<button class="btn sm" data-act="openrestock" style="background:#15803d;color:#fff;border:0">📦 Ravitailler</button>' : ''}
+        ${canCreate ? '<button class="btn primary sm" data-act="newproduct">+ Ajouter</button>' : ''}
+      </div>
     </div>
-    <div class="sub">${db.products.length} produit${db.products.length > 1 ? 's' : ''} au catalogue</div>
+    ${canView ? `<div class="sub">${db.products.length} produit${db.products.length > 1 ? 's' : ''} au catalogue</div>
     <div style="position:relative;margin:12px 0 14px">
       <span aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:18px;pointer-events:none">🔍</span>
       <input class="search" id="product-search" type="search" placeholder="Rechercher un produit..." value="${esc(productSearchTerm)}" style="padding-left:42px">
     </div>
-    <div id="product-list">${productsListHTML()}</div>
+    <div id="product-list">${productsListHTML()}</div>` : `<div class="empty" style="margin-top:16px">Tu peux ajouter un produit, mais tu ne disposes pas de l’autorisation pour consulter le catalogue.</div>`}
   `;
 }
 /* =========================================================
@@ -3289,7 +3295,7 @@ function hasCloudPermission(key) {
 function canOpenCloudTab(tab) {
     if (!isCloudEmployee()) return true;
     if (tab === 'sell') return hasCloudPermission('sales.create');
-    if (tab === 'products') return hasCloudPermission('products.view');
+    if (tab === 'products') return hasCloudPermission('products.view') || hasCloudPermission('products.create');
     if (tab === 'history') return hasCloudPermission('sales.view');
     if (tab === 'benefit') return hasCloudPermission('profits.view') || hasCloudPermission('cash.view');
     if (tab === 'stats') return hasCloudPermission('reports.view');
@@ -3364,13 +3370,13 @@ function applyRole() {
     const cloudEmp = isCloudEmployee();
     const noB = cloudEmp ? (!hasCloudPermission('profits.view') && !hasCloudPermission('cash.view')) : isRestricted() && (lim || !pm.benefits);
     const noS = cloudEmp ? !hasCloudPermission('reports.view') : isRestricted() && (lim || !pm.stats);
-    const noP = cloudEmp ? !hasCloudPermission('products.view') : isRestricted() && lim;
+    const noP = cloudEmp ? (!hasCloudPermission('products.view') && !hasCloudPermission('products.create')) : isRestricted() && lim;
     document.body.classList.toggle('mgr-nobenefit', noB);
     document.body.classList.toggle('mgr-nostats', noS);
     document.body.classList.toggle('mgr-noproducts', noP);
     document.body.classList.toggle('cloud-no-sell', cloudEmp && !hasCloudPermission('sales.create'));
     document.body.classList.toggle('cloud-no-history', cloudEmp && !hasCloudPermission('sales.view'));
-    document.body.classList.toggle('cloud-no-products', cloudEmp && !hasCloudPermission('products.view'));
+    document.body.classList.toggle('cloud-no-products', cloudEmp && !hasCloudPermission('products.view') && !hasCloudPermission('products.create'));
     document.body.classList.toggle('cloud-no-stats', cloudEmp && !hasCloudPermission('reports.view'));
     document.body.classList.toggle('cloud-no-benefit', cloudEmp && !hasCloudPermission('profits.view') && !hasCloudPermission('cash.view'));
     document.body.classList.toggle('cloud-no-cash', cloudEmp && !hasCloudPermission('cash.view'));
