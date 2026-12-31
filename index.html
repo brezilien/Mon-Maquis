@@ -1987,8 +1987,14 @@ function render() {
     const v = document.getElementById('view');
     if (currentTab === 'sell')
         v.innerHTML = renderSell();
-    else if (currentTab === 'products')
-        v.innerHTML = renderProducts();
+    else if (currentTab === 'products') {
+        try {
+            v.innerHTML = renderProducts();
+        } catch (e) {
+            console.error('Mon Maquis — affichage Produits :', e);
+            v.innerHTML = '<div class="empty" style="margin:18px 0;padding:18px;text-align:center"><b>Impossible d’afficher les produits.</b><br>Les données sont conservées. Reviens à l’accueil puis réessaie. Si le problème persiste, contacte le propriétaire.</div>';
+        }
+    }
     else if (currentTab === 'history')
         v.innerHTML = renderHistory();
     else if (currentTab === 'benefit')
@@ -2157,8 +2163,10 @@ function cartbarHTML() {
 }
 /* ---------- ONGLET PRODUITS ---------- */
 function productsListHTML() {
-    const q = productSearchTerm.trim().toLocaleLowerCase('fr');
-    const products = [...db.products].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
+    const q = String(productSearchTerm || '').trim().toLocaleLowerCase('fr');
+    const sourceProducts = db && Array.isArray(db.products) ? db.products : [];
+    const canEdit = !isCloudEmployee() || hasCloudPermission('products.edit');
+    const products = [...sourceProducts].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
     const filtered = products.filter(p => !q || String(p.name || '').toLocaleLowerCase('fr').includes(q));
     if (!filtered.length)
         return `<div class="empty">${products.length ? `Aucun produit trouvé pour « ${esc(productSearchTerm)} »` : 'Aucun produit.<br>Appuyez sur « + Ajouter ».'}</div>`;
@@ -2167,7 +2175,7 @@ function productsListHTML() {
         const cls = stock <= 2 ? 'stock-critical' : stock <= lowThreshold() ? 'stock-low' : 'stock-good';
         const lbl = stock <= 0 ? 'Rupture' : stock + ' bouteille' + (stock > 1 ? 's' : '');
         const crates = p.perCrate ? Math.floor(stock / (Number(p.perCrate) || 12)) : 0;
-        return `<div class="row" data-act="editproduct" data-id="${p.id}">
+        return `<div class="row" ${canEdit ? `data-act="editproduct" data-id="${esc(p.id)}"` : ''}>
       <div class="ic">${p.image ? `<img src="${p.image}" alt="${esc(p.name)}">` : '🥤'}</div>
       <div class="grow">
         <div class="t">${esc(p.name)}</div>
@@ -2182,6 +2190,7 @@ function renderProducts() {
     const canView = !isCloudEmployee() || hasCloudPermission('products.view');
     const canCreate = !isCloudEmployee() || hasCloudPermission('products.create');
     const canRestock = !isCloudEmployee() || hasCloudPermission('stock.manage');
+    const productCount = db && Array.isArray(db.products) ? db.products.length : 0;
     return `
     <div class="hdr">
       <h1>Produits</h1>
@@ -2190,7 +2199,7 @@ function renderProducts() {
         ${canCreate ? '<button class="btn primary sm" data-act="newproduct">+ Ajouter</button>' : ''}
       </div>
     </div>
-    ${canView ? `<div class="sub">${db.products.length} produit${db.products.length > 1 ? 's' : ''} au catalogue</div>
+    ${canView ? `<div class="sub">${productCount} produit${productCount > 1 ? 's' : ''} au catalogue</div>
     <div style="position:relative;margin:12px 0 14px">
       <span aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:18px;pointer-events:none">🔍</span>
       <input class="search" id="product-search" type="search" placeholder="Rechercher un produit..." value="${esc(productSearchTerm)}" style="padding-left:42px">
@@ -8393,6 +8402,8 @@ else {
         try {
             const result = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: cloudVersion, data: db });
             cloudVersion = Number(result.version || cloudVersion + 1);
+            syncPaused = false;
+            syncPauseReason = '';
             syncDirty = syncChangeSeq !== sendingSeq;
             try {
                 localStorage.setItem(VERSION_KEY, String(cloudVersion));
@@ -8444,9 +8455,32 @@ else {
                 const localDirty = syncDirty || localStorage.getItem(DIRTY_KEY) === '1';
                 cloudVersion = remoteVersion;
 
+                if (remote.data !== null && remote.data !== undefined && !localDirty) {
+                    // Aucune modification locale n'attend d'envoi : la copie cloud est
+                    // la référence. On la recharge, même si le numéro de version local
+                    // est ancien (cas fréquent après un changement de compte).
+                    db = normalizeCloudData(remote.data);
+                    cloudVersion = remoteVersion;
+                    syncPaused = false;
+                    syncPauseReason = '';
+                    syncDirty = false;
+                    try {
+                        localStorage.setItem(STORE_KEY, JSON.stringify(db));
+                        localStorage.setItem(VERSION_KEY, String(remoteVersion));
+                        localStorage.setItem(INIT_KEY, '1');
+                        localStorage.removeItem(DIRTY_KEY);
+                    } catch (e) { console.warn('Mon Maquis — cache après synchronisation :', e); }
+                    await idbSave();
+                    refreshDerived();
+                    render();
+                    try { renderTopbar(); } catch (e) {}
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion } }));
+                    toast('✅ Synchronisation effectuée : les données cloud sont à jour sur cet appareil.');
+                    return;
+                }
+
                 if (localVersion !== remoteVersion && remote.data !== null && remote.data !== undefined && sameBusinessData(db, remote.data)) {
-                    // Les données métier sont déjà identiques : seule la version ou les
-                    // métadonnées de sauvegarde locale différaient. Reprise sans écriture.
+                    // Données métier identiques : seul le numéro de version était ancien.
                     syncPaused = false;
                     syncPauseReason = '';
                     syncDirty = false;
@@ -8456,14 +8490,12 @@ else {
                         localStorage.removeItem(DIRTY_KEY);
                     } catch (e) {}
                     window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion } }));
-                    toast('✅ Les données sont identiques. La synchronisation est réactivée.');
+                    toast('✅ Synchronisation effectuée : les données locales et cloud sont identiques.');
                     return;
                 }
 
                 if (localVersion !== remoteVersion) {
-                    syncPauseReason = localDirty
-                        ? 'Conflit réel : les données métier locales et cloud sont différentes. Aucune donnée n’a été envoyée ni remplacée. Les deux copies sont conservées pour éviter toute perte.'
-                        : 'La version locale (' + localVersion + ') est différente de la version cloud (' + remoteVersion + '). Aucune donnée n’a été remplacée. Une vérification des deux copies est nécessaire.';
+                    syncPauseReason = 'Des modifications locales non envoyées sont différentes de la copie cloud. Les deux copies sont conservées pour éviter toute perte.';
                     toast('⚠️ ' + syncPauseReason);
                     window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
                     return;
@@ -8493,7 +8525,10 @@ else {
         syncDirty = true;
         try { localStorage.setItem(DIRTY_KEY, '1'); } catch(e) {}
         await pushSnapshot();
-        if (!syncDirty && !syncPaused) window.dispatchEvent(new CustomEvent('monmaquis-sync-status',{detail:{status:'synced',version:cloudVersion}}));
+        if (!syncDirty && !syncPaused) {
+            window.dispatchEvent(new CustomEvent('monmaquis-sync-status',{detail:{status:'synced',version:cloudVersion}}));
+            toast('✅ Synchronisation effectuée avec Supabase.');
+        }
     };
     window.MonMaquisSyncQueue = function () {
         // Toute modification est marquée, même pendant une pause : aucune action
