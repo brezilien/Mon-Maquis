@@ -1608,30 +1608,37 @@ function autoRetainClosedCampaigns() {
     });
     return added;
 }
+function campaignUnallocatedQty(p) {
+    const physical = Math.max(0, (Number(p.stock) || 0) - reservedLeft(p));
+    const assigned = openCampaigns().reduce((n, c) => n + campaignRemaining(c, p.id), 0);
+    return Math.max(0, physical - assigned);
+}
 function startNewCampaign() {
-    if (activeCampaign()) {
-        toast('Une campagne est déjà en cours');
-        return;
-    }
-    if (queuedCampaigns().length) {
-        const n = activateQueuedIfReady(true);
-        saveDB();
-        render();
-        toast('🟢 ' + (n.name || 'Campagne') + ' démarrée');
-        return;
-    }
-    const stocked = db.products.filter(p => sellStock(p) > 0 && p.forSale !== false);
+    const stocked = (db.products || []).filter(p => p.forSale !== false && campaignUnallocatedQty(p) > 0);
     if (!stocked.length) {
-        toast('Ajoutez et validez le nouveau stock avant de démarrer la campagne');
+        toast('Aucun stock disponible à affecter. Ajoute d’abord un nouveau ravitaillement non affecté.');
         return;
     }
-    const opening = stocked.map(p => { const quantity = sellStock(p); p.totalBottles = quantity; p.totalSale = (Number(p.price) || 0) * quantity; return { productId: p.id, quantity, cost: Number(p.cost) || 0, perCrate: Number(p.perCrate) || 12 }; });
-    const c = { id: uid(), name: 'Campagne ' + (db.campaigns.length + 1), createdAt: new Date().toISOString(), closedAt: null, status: 'active', stockValue: opening.reduce((sum, p) => sum + p.cost * p.quantity / Math.max(1, p.perCrate), 0), openingStock: opening };
+    const alreadyOpen = openCampaigns().length > 0;
+    const opening = stocked.map(p => {
+        const quantity = campaignUnallocatedQty(p);
+        return { productId: p.id, quantity, cost: Number(p.cost) || 0, perCrate: Number(p.perCrate) || 12 };
+    });
+    const seq = (db.campaigns || []).length + 1;
+    const c = {
+        id: uid(), name: 'Campagne ' + seq, createdAt: new Date().toISOString(),
+        closedAt: null, status: alreadyOpen ? 'queued' : 'active',
+        stockValue: opening.reduce((sum, p) => sum + p.cost * p.quantity / Math.max(1, p.perCrate), 0),
+        openingStock: opening
+    };
     db.campaigns.push(c);
-    db.activeCampaignId = c.id;
+    if (!alreadyOpen) {
+        c.startedAt = c.createdAt;
+        db.activeCampaignId = c.id;
+    }
     saveDB();
     render();
-    toast('Nouvelle campagne démarrée');
+    toast(alreadyOpen ? '🟡 Nouvelle campagne créée séparément. La campagne actuelle reste inchangée.' : '🟢 Nouvelle campagne démarrée');
     noteRestock(c.id, c.stockValue);
 }
 /* Sauvegarde automatique à chaque action : localStorage + copie IndexedDB */
@@ -5005,6 +5012,11 @@ function openExpenseForm() {
     <label>Note (facultatif)
       <input id="exp-note" type="text" maxlength="80" placeholder="Ex. Glace pour le week-end">
     </label>
+    ${openCampaigns().length ? `<label>Campagne concernée
+      <select id="exp-campaign" style="width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px">
+        ${openCampaigns().map(c => `<option value="${esc(c.id)}" ${activeCampaign() && String(activeCampaign().id) === String(c.id) ? 'selected' : ''}>${esc(c.name || campaignLabel(c))} · ${c.status === 'active' ? 'en cours' : 'séparée'}</option>`).join('')}
+      </select>
+    </label>` : ''}
     <button class="btn primary full" data-act="expensesave" style="margin-top:14px;padding:15px;font-size:16px">Enregistrer la dépense</button>
   `);
 }
@@ -5018,12 +5030,13 @@ function saveExpense() {
     const day = document.getElementById('exp-date').value || localDay(new Date().toISOString());
     const [y, m, d] = day.split('-').map(Number), now = new Date();
     const date = (localDay(now.toISOString()) === day) ? now : new Date(y, m - 1, d, 12, 0, 0);
-    const c = activeCampaign();
+    const selectedId = document.getElementById('exp-campaign')?.value || (activeCampaign() && activeCampaign().id) || '';
+    const c = openCampaigns().find(x => String(x.id) === String(selectedId)) || null;
     expensesList().push({ id: uid(), date: date.toISOString(), amount, category: document.getElementById('exp-cat').value || 'Autre', note: document.getElementById('exp-note').value.trim(), campaignId: c ? c.id : '' });
     saveDB();
     closeModal();
     render();
-    toast(c ? '✅ Dépense enregistrée · déduite du bénéfice à la fin de la campagne' : '✅ Dépense enregistrée (aucune campagne en cours)');
+    toast(c ? '✅ Dépense affectée à ' + (c.name || campaignLabel(c)) : '✅ Dépense enregistrée (aucune campagne sélectionnée)');
 }
 /* ---------- Bilan PDF ---------- */
 function pdfText(t) {
