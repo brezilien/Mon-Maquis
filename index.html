@@ -3092,6 +3092,17 @@ function updateBilanCheck(el) {
    ========================================================= */
 /* ---------- Sauvegardes automatiques (7 derniers jours, dans l'appareil) ---------- */
 let lastAutoWrite = 0;
+const LOCAL_BACKUP_META_KEY = 'mon_maquis_local_backup_meta_v1';
+function readLocalBackupMeta() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_BACKUP_META_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+}
+function writeLocalBackupMeta(patch) {
+    const current = readLocalBackupMeta();
+    const next = Object.assign({}, current, patch || {});
+    try { localStorage.setItem(LOCAL_BACKUP_META_KEY, JSON.stringify(next)); } catch (e) {}
+    return next;
+}
 function idbKv(mode, fn) {
     return idbOpen().then(d => new Promise((res, rej) => {
         const tx = d.transaction('kv', mode);
@@ -3114,12 +3125,9 @@ function autoSnapshot(force) {
 }
 function autoSnapshotNow() {
     lastAutoWrite = Date.now();
-    db.meta = db.meta || {};
-    db.meta.lastAutoAt = new Date().toISOString();
-    try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(db));
-    }
-    catch (e) { }
+    // L'archive locale est une copie indépendante : elle ne modifie jamais
+    // la base de travail ni la version suivie par la synchronisation cloud.
+    writeLocalBackupMeta({ lastAutoAt: new Date().toISOString() });
     const key = 'auto_' + localDay(new Date().toISOString());
     const raw = JSON.stringify(db);
     idbKv('readwrite', st => st.put(raw, key)).then(ok => {
@@ -3140,7 +3148,7 @@ function autoSnapshotNow() {
 function openAutoBackups() {
     modal(`
     <div class="sheet-h"><h2>🗂️ Archives locales</h2><button data-act="close">✕</button></div>
-    <div class="s" style="margin:0 0 8px;line-height:1.5">Une copie locale par jour est conservée sur cet appareil (7 derniers jours).<br>Dernière copie locale : <b>${fmtDT(db.meta && db.meta.lastAutoAt)}</b><br>Dernier fichier enregistré : <b>${fmtDT(db.meta && db.meta.lastExport)}</b></div>
+    <div class="s" style="margin:0 0 8px;line-height:1.5">Une copie locale par jour est conservée sur cet appareil (7 derniers jours).<br>Dernière copie locale : <b>${fmtDT(readLocalBackupMeta().lastAutoAt || (db.meta && db.meta.lastAutoAt))}</b><br>Dernier fichier enregistré : <b>${fmtDT(readLocalBackupMeta().lastExport || (db.meta && db.meta.lastExport))}</b></div>
     <div id="autolist"></div>
   `);
     fillAutoList();
@@ -3227,7 +3235,7 @@ function restoreAuto(key) {
 }
 /* Rappel : aucune sauvegarde (fichier ou automatique) depuis 3 jours */
 function backupReminderDue() {
-    const m = db.meta || {};
+    const m = Object.assign({}, db.meta || {}, readLocalBackupMeta());
     if (!(db.sales || []).length && !(db.products || []).length)
         return false;
     if (m.snoozeUntil && Date.now() < new Date(m.snoozeUntil).getTime())
@@ -3242,7 +3250,7 @@ function showBackupReminder() {
       <button type="button" id="credit-confirm-no" style="flex:1;padding:13px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#142b45;font-weight:800;font-size:15px">Plus tard</button>
       <button type="button" id="credit-confirm-ok" style="flex:1;padding:13px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:800;font-size:15px">Sauvegarder</button>
     </div>`);
-    const snooze = () => { db.meta = db.meta || {}; db.meta.snoozeUntil = new Date(Date.now() + 4 * 3600 * 1000).toISOString(); saveDB(); };
+    const snooze = () => { writeLocalBackupMeta({ snoozeUntil: new Date(Date.now() + 4 * 3600 * 1000).toISOString() }); };
     ov.querySelector('#credit-confirm-no').onclick = () => { ov.remove(); snooze(); };
     ov.querySelector('#credit-confirm-ok').onclick = () => { ov.remove(); exportData(); };
 }
@@ -7103,12 +7111,11 @@ function showExportSheet(data, name) {
     };
 }
 function markExported() {
+    // L'historique d'export est local à l'appareil et ne doit pas créer
+    // une modification métier ni déclencher une écriture Supabase.
+    writeLocalBackupMeta({ lastExport: new Date().toISOString(), snoozeUntil: null });
     db.meta = db.meta || {};
-    db.meta.lastExport = new Date().toISOString();
-    saveDB();
     db.meta.exportPrompt = false;
-    db.meta.snoozeUntil = null;
-    saveDB();
     toast('💾 Sauvegarde exportée');
     render();
 }
@@ -8225,6 +8232,28 @@ else {
         if (pinSet())
             showLockScreen();
     }
+    function stableSyncValue(value) {
+        if (Array.isArray(value)) return value.map(stableSyncValue);
+        if (value && typeof value === 'object') {
+            const out = {};
+            Object.keys(value).sort().forEach(key => { out[key] = stableSyncValue(value[key]); });
+            return out;
+        }
+        return value;
+    }
+    function comparableBusinessData(value) {
+        const copy = JSON.parse(JSON.stringify(normalizeCloudData(value)));
+        if (copy.meta && typeof copy.meta === 'object') {
+            // Ces champs décrivent uniquement les sauvegardes locales ou l'horodatage
+            // du stockage de l'appareil ; ils ne constituent pas des données métier.
+            ['lastAutoAt', 'lastExport', 'snoozeUntil', 'savedAt'].forEach(key => delete copy.meta[key]);
+        }
+        return JSON.stringify(stableSyncValue(copy));
+    }
+    function sameBusinessData(localData, cloudData) {
+        try { return comparableBusinessData(localData) === comparableBusinessData(cloudData); }
+        catch (e) { return false; }
+    }
     async function afterLogin() {
         const d = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
         cloudVersion = Number(d.version || 0);
@@ -8247,11 +8276,25 @@ else {
         }
 
         const initialized = localStorage.getItem(INIT_KEY) === '1';
-        const wasDirty = localStorage.getItem(DIRTY_KEY) === '1';
-        const lastVersion = Number(localStorage.getItem(VERSION_KEY) || 0);
+        let wasDirty = localStorage.getItem(DIRTY_KEY) === '1';
+        let lastVersion = Number(localStorage.getItem(VERSION_KEY) || 0);
 
-        // Une copie locale en attente ne peut être envoyée que si elle part exactement
-        // de la version actuellement présente dans le cloud. Sinon, aucune copie n'écrase l'autre.
+        // Une archive locale ou ses horodatages ne doivent pas créer un faux conflit.
+        // Si toutes les données métier sont identiques, on aligne simplement le numéro
+        // de version sur le cloud sans remplacer la base de travail.
+        if (wasDirty && lastVersion !== cloudVersion && sameBusinessData(db, d.data)) {
+            wasDirty = false;
+            syncDirty = false;
+            lastVersion = cloudVersion;
+            try {
+                localStorage.setItem(VERSION_KEY, String(cloudVersion));
+                localStorage.setItem(INIT_KEY, '1');
+                localStorage.removeItem(DIRTY_KEY);
+            } catch (e) {}
+        }
+
+        // Si les données métier sont réellement différentes, on garde les deux copies
+        // et on maintient la protection contre tout écrasement automatique.
         if (wasDirty && lastVersion !== cloudVersion) {
             syncDirty = true;
             syncPaused = true;
@@ -8379,10 +8422,26 @@ else {
                 const localDirty = syncDirty || localStorage.getItem(DIRTY_KEY) === '1';
                 cloudVersion = remoteVersion;
 
+                if (localVersion !== remoteVersion && remote.data !== null && remote.data !== undefined && sameBusinessData(db, remote.data)) {
+                    // Les données métier sont déjà identiques : seule la version ou les
+                    // métadonnées de sauvegarde locale différaient. Reprise sans écriture.
+                    syncPaused = false;
+                    syncPauseReason = '';
+                    syncDirty = false;
+                    try {
+                        localStorage.setItem(VERSION_KEY, String(remoteVersion));
+                        localStorage.setItem(INIT_KEY, '1');
+                        localStorage.removeItem(DIRTY_KEY);
+                    } catch (e) {}
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion } }));
+                    toast('✅ Les données sont identiques. La synchronisation est réactivée.');
+                    return;
+                }
+
                 if (localVersion !== remoteVersion) {
                     syncPauseReason = localDirty
-                        ? 'Conflit confirmé : la copie locale contient des modifications et la version cloud est différente. Aucune donnée n’a été envoyée ni remplacée. Il faut comparer les deux copies avant de choisir laquelle conserver.'
-                        : 'La version locale (' + localVersion + ') est différente de la version cloud (' + remoteVersion + '). Aucune donnée n’a été remplacée. Il faut choisir explicitement quelle copie conserver avant de reprendre.';
+                        ? 'Conflit réel : les données métier locales et cloud sont différentes. Aucune donnée n’a été envoyée ni remplacée. Les deux copies sont conservées pour éviter toute perte.'
+                        : 'La version locale (' + localVersion + ') est différente de la version cloud (' + remoteVersion + '). Aucune donnée n’a été remplacée. Une vérification des deux copies est nécessaire.';
                     toast('⚠️ ' + syncPauseReason);
                     window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
                     return;
@@ -8415,15 +8474,13 @@ else {
         if (!syncDirty && !syncPaused) window.dispatchEvent(new CustomEvent('monmaquis-sync-status',{detail:{status:'synced',version:cloudVersion}}));
     };
     window.MonMaquisSyncQueue = function () {
-        if (syncPaused)
-            return;
+        // Toute modification est marquée, même pendant une pause : aucune action
+        // locale ne doit disparaître du suivi des changements en attente.
         syncChangeSeq++;
         syncDirty = true;
+        try { localStorage.setItem(DIRTY_KEY, '1'); } catch (e) {}
+        if (syncPaused) return;
         window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'pending', version: cloudVersion } }));
-        try {
-            localStorage.setItem(DIRTY_KEY, '1');
-        }
-        catch (e) { }
         if (!session)
             return;
         clearTimeout(syncTimer);
