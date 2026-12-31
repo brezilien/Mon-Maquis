@@ -8075,7 +8075,29 @@ else {
     };
     window.MonMaquisCloudLogout = async function () {
         try {
-            if (syncTimer) clearTimeout(syncTimer);
+            // Avant de changer de compte sur le même appareil, terminer l'envoi
+            // des modifications du compte courant. Sinon le compte suivant peut
+            // récupérer un indicateur DIRTY appartenant à la session précédente.
+            if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+            if (syncDirty && session && navigator.onLine && !syncPaused) {
+                const waitUntil = Date.now() + 12000;
+                while (syncBusy && Date.now() < waitUntil) {
+                    await new Promise(resolve => setTimeout(resolve, 150));
+                }
+                if (syncBusy) {
+                    toast('Synchronisation encore en cours. Patiente avant de changer de compte.');
+                    return;
+                }
+                await pushSnapshot();
+                if (syncDirty || syncPaused) {
+                    toast('Le changement de compte est suspendu : les dernières modifications ne sont pas encore confirmées par Supabase. Réessaie après vérification de la synchronisation.');
+                    return;
+                }
+            }
+            if (syncDirty && (!navigator.onLine || syncPaused)) {
+                toast('Impossible de changer de compte : des modifications restent en attente. Rétablis la connexion et synchronise-les d’abord.');
+                return;
+            }
             if (sessionCheckTimer) clearInterval(sessionCheckTimer);
             if (cloudPollTimer) clearInterval(cloudPollTimer);
             sessionCheckTimer = null;
