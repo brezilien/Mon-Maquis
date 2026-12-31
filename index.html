@@ -8099,13 +8099,18 @@ else {
                 }
                 await pushSnapshot();
                 if (syncDirty || syncPaused) {
-                    toast('Le changement de compte est suspendu : les dernières modifications ne sont pas encore confirmées par Supabase. Réessaie après vérification de la synchronisation.');
-                    return;
+                    // La déconnexion volontaire ne doit jamais être bloquée par
+                    // un état de synchronisation en pause. Les données restent
+                    // dans le stockage local et le marqueur DIRTY est conservé
+                    // pour permettre une vérification lors de la prochaine connexion.
+                    toast('⚠️ Session fermée. Certaines modifications restent conservées sur cet appareil et devront être synchronisées après vérification.');
                 }
             }
             if (syncDirty && (!navigator.onLine || syncPaused)) {
-                toast('Impossible de changer de compte : des modifications restent en attente. Rétablis la connexion et synchronise-les d’abord.');
-                return;
+                // Autoriser le changement de compte même hors ligne ou en pause.
+                // Ne pas effacer DIRTY_KEY : les modifications non confirmées
+                // doivent rester signalées et ne jamais être déclarées synchronisées.
+                toast('⚠️ Déconnexion autorisée. Des modifications restent en attente sur cet appareil ; elles ne sont pas perdues.');
             }
             if (sessionCheckTimer) clearInterval(sessionCheckTimer);
             if (cloudPollTimer) clearInterval(cloudPollTimer);
