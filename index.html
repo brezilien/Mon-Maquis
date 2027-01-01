@@ -207,8 +207,9 @@ label input:focus{background:#102b55;color:#fff;box-shadow:0 0 0 3px rgba(16,43,
 #toast{
   position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translate(-50%,20px);
   background:rgba(28,28,30,.94);color:#fff;padding:11px 20px;border-radius:24px;font-size:14px;
-  font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:1200;white-space:nowrap;max-width:90vw;
+  font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:2147483600;white-space:normal;text-align:center;line-height:1.35;max-width:90vw;overflow-wrap:anywhere;
 }
+#toast.show{pointer-events:auto;cursor:pointer}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.welcome-toast{left:max(14px,calc((100vw - 720px)/2 + 14px));top:calc(env(safe-area-inset-top,0px) + 7px);bottom:auto;transform:translateY(-7px);padding:8px 12px;border-radius:10px;font-size:12px;font-weight:750;background:rgba(16,43,85,.94);box-shadow:0 3px 12px rgba(16,43,85,.18)}
 #toast.welcome-toast.show{transform:translateY(0)}
@@ -4299,8 +4300,8 @@ document.addEventListener('pointerdown', e => { const t = e.target.closest && e.
     t.classList.add('pressed'); }, true);
 ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x => x.classList.remove('pressed')), true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.46'; /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20270101a'; /* identifiant technique de la version */
+const APP_VERSION = '3.48'; /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20270101c'; /* identifiant technique de la version */
 (function () {
     if (!/^https?:$/.test(location.protocol))
         return;
@@ -7274,15 +7275,40 @@ function importData(file) {
    TOAST
    ========================================================= */
 let toastTimer;
-function toast(msg) {
+/* Messages : ils restent assez longtemps pour être lus (selon la longueur), s'affichent l'un après l'autre sans se remplacer,
+   et un appui sur le message le ferme. Les avertissements restent plus longtemps. */
+const toastQueue = [];
+let toastBusy = false;
+function toastDuration(msg) {
+    const txt = String(msg || '');
+    const important = /^\s*(⚠|🔒|❌|⛔)/.test(txt) || /(refus|impossible|conflit|erreur|désactiv|expir)/i.test(txt);
+    const ms = 2500 + txt.length * 70;
+    return Math.min(important ? 12000 : 8000, Math.max(important ? 6000 : 3500, ms));
+}
+function toastNext() {
     const t = document.getElementById('toast');
-    const isWelcome = /^Bienvenue\b/i.test(String(msg || ''));
-    t.textContent = msg;
-    t.classList.toggle('welcome-toast', isWelcome);
+    if (!t) { toastBusy = false; return; }
+    const item = toastQueue.shift();
+    if (!item) { toastBusy = false; t.classList.remove('show'); t.classList.remove('welcome-toast'); return; }
+    toastBusy = true;
+    t.textContent = item.msg;
+    t.classList.toggle('welcome-toast', item.welcome);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.classList.remove('show'); t.classList.remove('welcome-toast'); }, isWelcome ? 2800 : 2200);
+    toastTimer = setTimeout(() => { t.classList.remove('show'); t.classList.remove('welcome-toast'); setTimeout(toastNext, 300); }, item.ms);
 }
+function toast(msg) {
+    const txt = String(msg || '');
+    if (!txt) return;
+    if (toastQueue.length && toastQueue[toastQueue.length - 1].msg === txt) return;
+    if (toastQueue.length > 5) toastQueue.splice(0, toastQueue.length - 5);
+    toastQueue.push({ msg: txt, welcome: /^Bienvenue\b/i.test(txt), ms: toastDuration(txt) });
+    if (!toastBusy) toastNext();
+}
+document.addEventListener('click', e => {
+    const t = document.getElementById('toast');
+    if (t && t.classList.contains('show') && e.target === t) { clearTimeout(toastTimer); t.classList.remove('show'); t.classList.remove('welcome-toast'); setTimeout(toastNext, 250); }
+}, true);
 /* =========================================================
    ÉVÉNEMENTS (délégation)
    ========================================================= */
@@ -8122,6 +8148,7 @@ else {
            sinon le compte suivant hérite d'un blocage et ne reçoit plus jamais les données des autres appareils. */
         syncDirty = false; syncPaused = false; syncPauseReason = ''; syncBusy = false;
         try { localStorage.removeItem(DIRTY_KEY); localStorage.removeItem(VERSION_KEY); localStorage.removeItem(INIT_KEY); } catch (e) { }
+        syncBase = null; try { idbOpen().then(d => d.transaction('kv', 'readwrite').objectStore('kv').delete('cloud_base')); } catch (e) { }
         document.body.classList.remove('mm-cloud-authenticated');
         cloudPermissions = {};
         appRole = 'guest';
@@ -8336,7 +8363,7 @@ else {
         return JSON.stringify(stableSyncValue(copy));
     }
     let lastSyncedCmp = '';
-    function rememberSynced() { try { lastSyncedCmp = comparableBusinessData(db); } catch (e) { lastSyncedCmp = ''; } }
+    function rememberSynced() { try { lastSyncedCmp = comparableBusinessData(db); } catch (e) { lastSyncedCmp = ''; } try { syncBase = JSON.stringify(db); persistBase(); } catch (e) { } }
     function businessUnchanged() { try { return !!lastSyncedCmp && comparableBusinessData(db) === lastSyncedCmp; } catch (e) { return false; } }
     function clearFalseDirty() {
         /* Les enregistrements qui ne changent aucune donnée métier (horodatage, copies locales…) ne comptent pas. */
@@ -8344,6 +8371,90 @@ else {
             syncDirty = false;
             try { localStorage.removeItem(DIRTY_KEY); } catch (e) { }
             return true;
+        }
+        return false;
+    }
+    /* =====================================================================
+       FUSION AUTOMATIQUE : deux appareils modifient en même temps
+       On compare trois versions : la dernière copie commune (BASE), celle de cet appareil (LOCAL) et celle du serveur (CLOUD).
+       - une vente / un produit ajouté d'un côté est gardé ;
+       - un nombre modifié des deux côtés (ex. le stock) = valeur du serveur + ma propre variation ;
+       - rien n'est écrasé, les deux copies sont conservées avant la fusion.
+       ===================================================================== */
+    let syncBase = null;                    /* dernière copie identique au serveur (texte JSON) */
+    const BASE_KEY = 'cloud_base';
+    function eqv(a, b) { try { return JSON.stringify(stableSyncValue(a)) === JSON.stringify(stableSyncValue(b)); } catch (e) { return false; } }
+    function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+    function idArray(a) { return Array.isArray(a) && a.every(x => isObj(x) && x.id !== undefined && x.id !== null); }
+    function mergeArray(base, local, cloud) {
+        base = Array.isArray(base) ? base : []; local = Array.isArray(local) ? local : []; cloud = Array.isArray(cloud) ? cloud : [];
+        if (idArray(base) && idArray(local) && idArray(cloud)) {
+            const mb = new Map(base.map(x => [String(x.id), x])), ml = new Map(local.map(x => [String(x.id), x])), mc = new Map(cloud.map(x => [String(x.id), x]));
+            const order = cloud.map(x => String(x.id)); local.forEach(x => { if (!mc.has(String(x.id))) order.push(String(x.id)); });
+            const out = [];
+            for (const id of order) {
+                const b = mb.get(id), l = ml.get(id), c = mc.get(id);
+                if (b === undefined) { out.push(c === undefined ? l : (l === undefined ? c : mergeValue({}, l, c))); continue; }   /* ajouté */
+                if (l === undefined) { if (c !== undefined && !eqv(c, b)) out.push(c); continue; }                                 /* supprimé ici */
+                if (c === undefined) { if (!eqv(l, b)) out.push(l); continue; }                                                     /* supprimé là-bas */
+                out.push(mergeValue(b, l, c));
+            }
+            /* les éléments supprimés côté serveur mais encore dans le tableau local ne reviennent pas */
+            return out;
+        }
+        const res = cloud.slice();
+        local.forEach(x => { if (!base.some(y => eqv(y, x)) && !res.some(y => eqv(y, x))) res.push(x); });
+        return res;
+    }
+    function mergeValue(base, local, cloud) {
+        if (eqv(local, cloud)) return local;
+        if (eqv(local, base)) return cloud;
+        if (eqv(cloud, base)) return local;
+        if (typeof local === 'number' && typeof cloud === 'number') return cloud + (local - (typeof base === 'number' ? base : 0));
+        if (Array.isArray(local) && Array.isArray(cloud)) return mergeArray(base, local, cloud);
+        if (isObj(local) && isObj(cloud)) {
+            const out = {}; const b = isObj(base) ? base : {};
+            new Set([...Object.keys(cloud), ...Object.keys(local)]).forEach(k => {
+                const v = mergeValue(b[k], local[k], cloud[k]);
+                if (v !== undefined) out[k] = v;
+            });
+            return out;
+        }
+        return local === undefined ? cloud : local;   /* même champ texte modifié des deux côtés : la dernière modification gagne */
+    }
+    window.MonMaquisMerge = mergeValue;
+    function persistBase() { try { idbOpen().then(d => { d.transaction('kv', 'readwrite').objectStore('kv').put(syncBase, BASE_KEY); }).catch(() => { }); } catch (e) { } }
+    async function loadBase() {
+        if (syncBase) return;
+        try { const d = await idbOpen(); syncBase = await new Promise(r => { const q = d.transaction('kv').objectStore('kv').get(BASE_KEY); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { syncBase = null; }
+    }
+    async function resolveConflict() {
+        await loadBase();
+        if (!syncBase) return false;
+        let base; try { base = JSON.parse(syncBase); } catch (e) { return false; }
+        let kept = false;
+        for (let i = 0; i < 4; i++) {
+            const seq = syncChangeSeq;
+            const remote = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
+            if (remote.data === null || remote.data === undefined) return false;
+            if (syncChangeSeq !== seq) { i--; await new Promise(r => setTimeout(r, 300)); continue; }   /* l'utilisateur vient de modifier : on recommence */
+            const merged = normalizeCloudData(mergeValue(base, JSON.parse(JSON.stringify(db)), normalizeCloudData(remote.data)));
+            if (!kept) { await keepUnsyncedCopy(); kept = true; }
+            db = merged; bootHold = false;
+            cloudVersion = Number(remote.version || 0);
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { }
+            await idbSave();
+            refreshDerived();
+            try {
+                const saved = await callFunction(MM_SYNC_URL, { action: 'sync_save', expected_version: cloudVersion, data: db });
+                cloudVersion = Number(saved.version || cloudVersion + 1);
+                syncDirty = false; syncPaused = false; syncPauseReason = '';
+                try { localStorage.setItem(VERSION_KEY, String(cloudVersion)); localStorage.setItem(INIT_KEY, '1'); localStorage.removeItem(DIRTY_KEY); } catch (e) { }
+                rememberSynced();
+                render();
+                window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion, merged: true } }));
+                return true;
+            } catch (e) { if (!(e.conflict || e.status === 409)) throw e; base = JSON.parse(syncBase || '{}'); }
         }
         return false;
     }
@@ -8395,6 +8506,9 @@ else {
         // Si les données métier sont réellement différentes, on garde les deux copies
         // et on maintient la protection contre tout écrasement automatique.
         if (wasDirty && lastVersion !== cloudVersion) {
+            try {
+                if (await resolveConflict()) { finishLogin(); toast('🔀 Modifications de cet appareil fusionnées avec le serveur.'); return; }
+            } catch (x) { console.warn('Fusion à la connexion impossible', x); }
             syncDirty = true;
             syncPaused = true;
             try { localStorage.setItem(DIRTY_KEY, '1'); } catch (e) { }
@@ -8488,9 +8602,15 @@ else {
         }
         catch (e) {
             if (e.conflict || e.status === 409) {
-                syncPaused = true;
-                window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion } }));
-                toast('⚠️ Conflit : un autre appareil a modifié les données. Rien n’a été écrasé.');
+                let merged = false;
+                try { merged = await resolveConflict(); } catch (x) { console.warn('Fusion impossible', x); }
+                if (merged) {
+                    toast('🔀 Modifications fusionnées avec celles d’un autre appareil.');
+                } else {
+                    syncPaused = true;
+                    window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion } }));
+                    toast('⚠️ Conflit : un autre appareil a modifié les données. Rien n’a été écrasé.');
+                }
             }
             else if (e.status === 401) {
                 toast('Session expirée. Reconnecte-toi pour synchroniser.');
@@ -8571,6 +8691,7 @@ else {
                 }
 
                 if (localVersion !== remoteVersion) {
+                    try { if (await resolveConflict()) { toast('🔀 Fusion réussie : les deux copies sont réunies.'); return; } } catch (x) { console.warn('Fusion', x); }
                     syncPauseReason = 'Des modifications locales non envoyées sont différentes de la copie cloud. Les deux copies sont conservées pour éviter toute perte.';
                     toast('⚠️ ' + syncPauseReason);
                     window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'paused', version: cloudVersion, conflict: true } }));
