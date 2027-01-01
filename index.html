@@ -1608,37 +1608,30 @@ function autoRetainClosedCampaigns() {
     });
     return added;
 }
-function campaignUnallocatedQty(p) {
-    const physical = Math.max(0, (Number(p.stock) || 0) - reservedLeft(p));
-    const assigned = openCampaigns().reduce((n, c) => n + campaignRemaining(c, p.id), 0);
-    return Math.max(0, physical - assigned);
-}
 function startNewCampaign() {
-    const stocked = (db.products || []).filter(p => p.forSale !== false && campaignUnallocatedQty(p) > 0);
-    if (!stocked.length) {
-        toast('Aucun stock disponible à affecter. Ajoute d’abord un nouveau ravitaillement non affecté.');
+    if (activeCampaign()) {
+        toast('Une campagne est déjà en cours');
         return;
     }
-    const alreadyOpen = openCampaigns().length > 0;
-    const opening = stocked.map(p => {
-        const quantity = campaignUnallocatedQty(p);
-        return { productId: p.id, quantity, cost: Number(p.cost) || 0, perCrate: Number(p.perCrate) || 12 };
-    });
-    const seq = (db.campaigns || []).length + 1;
-    const c = {
-        id: uid(), name: 'Campagne ' + seq, createdAt: new Date().toISOString(),
-        closedAt: null, status: alreadyOpen ? 'queued' : 'active',
-        stockValue: opening.reduce((sum, p) => sum + p.cost * p.quantity / Math.max(1, p.perCrate), 0),
-        openingStock: opening
-    };
-    db.campaigns.push(c);
-    if (!alreadyOpen) {
-        c.startedAt = c.createdAt;
-        db.activeCampaignId = c.id;
+    if (queuedCampaigns().length) {
+        const n = activateQueuedIfReady(true);
+        saveDB();
+        render();
+        toast('🟢 ' + (n.name || 'Campagne') + ' démarrée');
+        return;
     }
+    const stocked = db.products.filter(p => sellStock(p) > 0 && p.forSale !== false);
+    if (!stocked.length) {
+        toast('Ajoutez et validez le nouveau stock avant de démarrer la campagne');
+        return;
+    }
+    const opening = stocked.map(p => { const quantity = sellStock(p); p.totalBottles = quantity; p.totalSale = (Number(p.price) || 0) * quantity; return { productId: p.id, quantity, cost: Number(p.cost) || 0, perCrate: Number(p.perCrate) || 12 }; });
+    const c = { id: uid(), name: 'Campagne ' + (db.campaigns.length + 1), createdAt: new Date().toISOString(), closedAt: null, status: 'active', stockValue: opening.reduce((sum, p) => sum + p.cost * p.quantity / Math.max(1, p.perCrate), 0), openingStock: opening };
+    db.campaigns.push(c);
+    db.activeCampaignId = c.id;
     saveDB();
     render();
-    toast(alreadyOpen ? '🟡 Nouvelle campagne créée séparément. La campagne actuelle reste inchangée.' : '🟢 Nouvelle campagne démarrée');
+    toast('Nouvelle campagne démarrée');
     noteRestock(c.id, c.stockValue);
 }
 /* Sauvegarde automatique à chaque action : localStorage + copie IndexedDB */
@@ -3349,6 +3342,21 @@ function cloudPermissionForAction(act) {
     for (const group of Object.keys(map)) if (map[group].includes(act)) return keys[group];
     return '';
 }
+/* Actions qui acceptent PLUSIEURS autorisations (l'une suffit). Ex. : enregistrer la fiche d'un nouveau produit
+   ne doit pas exiger « Modifier les produits » quand on a seulement « Ajouter des produits ». */
+const CLOUD_ANY_PERMISSION = {
+    saveproduct: ['products.create', 'products.edit'],
+    clearproductimage: ['products.create', 'products.edit'],
+    addcrate: ['products.create', 'products.edit', 'stock.manage'],
+    removecrate: ['products.create', 'products.edit', 'stock.manage']
+};
+function cloudActionAllowed(act) {
+    if (!isCloudEmployee()) return true;
+    const any = CLOUD_ANY_PERMISSION[act];
+    if (any) return any.some(hasCloudPermission);
+    const k = cloudPermissionForAction(act);
+    return !k || hasCloudPermission(k);
+}
 const MANAGER_BLOCKED_BASE = ['manageraccount', 'openrestock', 'withdrawadd', 'withdrawsave', 'withdrawdel', 'closecampaignid', 'closecampaign', 'confirmclosecampaign', 'releaseleftover', 'startqueued', 'lossadd', 'losssave', 'lossdel', 'newproduct', 'editproduct', 'saveproduct', 'addcrate', 'removecrate', 'clearproductimage', 'toggleproduct', 'delproduct', 'removefromcurrentsale', 'deleteSaleItem', 'delsale', 'cancelsale', 'markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial', 'editdebtor', 'editdebtorgroup', 'debtorphone', 'expenseadd', 'expensesave', 'expensedel', 'cashclose', 'savecashclose', 'openbenefitbox', 'savecampaignbenefit', 'newcampaign', 'pinsettings', 'pasteimport', 'restoreauto', 'autobackups', 'autosync', 'savesettings', 'settings', 'export', 'import', 'reset', 'resetstock', 'pendingcancel'];
 const MANAGER_PERM_DEFAULTS = { benefits: true, stats: true, credit: false, cancel: false };
 const MANAGER_PERM_ACTS = { credit: ['markcreditpaid', 'partialpay', 'debtorpayall', 'debtorpartial'], cancel: ['deleteSaleItem', 'delsale', 'cancelsale'] };
@@ -3368,9 +3376,9 @@ function refreshRoleCSS() {
     }
     const b = roleBlocked();
     const cloudActions = ['add','quickminus','quickplus','quickpay','quickvalidate','openwave','copywave','mixopen','mixinc','mixdec','mixpay','mixvalidate','mixclear','opencart','inc','dec','removeitem','pay','validatesale','clearcart','wavepay','saledetail','receipt','receiptshare','receiptcopy','receiptprint','soldreport','deleteSaleItem','delsale','cancelsale','debtoropen','pickdebtor','pickdebtorname','debtorsms','debtorcall','debtorphone','debtordue','backdebtor','pendingpay','markcreditpaid','partialpay','debtorpayall','debtorpartial','editdebtor','editdebtorgroup','addorder','pendingadd','pendingcancel','newproduct','editproduct','saveproduct','clearproductimage','delproduct','addcrate','removecrate','toggleproduct','removefromcurrentsale','openrestock','closecampaign','confirmclosecampaign','closecampaignid','releaseleftover','startqueued','newcampaign','lossadd','losssave','lossdel','expenseadd','expensesave','expensedel','openbenefitbox','withdrawadd','withdrawsave','withdrawdel','cashclose','savecashclose','pinsettings','pasteimport','restoreauto','autobackups','autosync','snoozebackup','settings','savesettings','export','import','reset','checkupdate'];
-    const deniedCloudActions = isCloudEmployee() ? cloudActions.filter(a => { const k = cloudPermissionForAction(a); return k && !hasCloudPermission(k); }) : [];
+    const deniedCloudActions = isCloudEmployee() ? cloudActions.filter(a => !cloudActionAllowed(a)) : [];
     const hiddenCloudCss = deniedCloudActions.map(a => 'body.mm-cloud-authenticated [data-act="' + a + '"]{display:none!important}').join('');
-    st.textContent = 'body.role-restricted:not(.mm-cloud-authenticated) button[data-act="' + b.join('"],body.role-restricted button[data-act="') + '"]{display:none!important}'
+    st.textContent = b.map(x => 'body.role-restricted:not(.mm-cloud-authenticated) button[data-act="' + x + '"]').join(',') + '{display:none!important}'
         + 'body.role-restricted:not(.mm-cloud-authenticated).mgr-nobenefit #tabbar [data-tab="benefit"],body.role-restricted:not(.mm-cloud-authenticated).mgr-nostats #tabbar [data-tab="stats"],body.role-restricted:not(.mm-cloud-authenticated).mgr-noproducts #tabbar [data-tab="products"]{display:none!important}'
         + 'body.cloud-no-sell #tabbar [data-tab="sell"],body.cloud-no-history #tabbar [data-tab="history"],body.cloud-no-products #tabbar [data-tab="products"],body.cloud-no-stats #tabbar [data-tab="stats"],body.cloud-no-benefit #tabbar [data-tab="benefit"]{display:none!important}'
         + 'body:not(.mm-cloud-authenticated) #topbar,body:not(.mm-cloud-authenticated) #view,body:not(.mm-cloud-authenticated) #tabbar{visibility:hidden!important}'
@@ -4291,8 +4299,8 @@ document.addEventListener('pointerdown', e => { const t = e.target.closest && e.
     t.classList.add('pressed'); }, true);
 ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => document.querySelectorAll('#lockscreen button.pressed:not(.pinkey),#closedscreen button.pressed,#idlescreen button.pressed').forEach(x => x.classList.remove('pressed')), true));
 /* Mode hors connexion + mise à jour automatique (uniquement quand l'app est ouverte depuis un lien web, pas depuis un fichier) */
-const APP_VERSION = '3.45'; /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
-const APP_BUILD = '20261228a'; /* identifiant technique de la version */
+const APP_VERSION = '3.46'; /* numéro affiché à l'utilisateur : à augmenter à chaque mise à jour (1.1, 1.2…) */
+const APP_BUILD = '20270101a'; /* identifiant technique de la version */
 (function () {
     if (!/^https?:$/.test(location.protocol))
         return;
@@ -5012,11 +5020,6 @@ function openExpenseForm() {
     <label>Note (facultatif)
       <input id="exp-note" type="text" maxlength="80" placeholder="Ex. Glace pour le week-end">
     </label>
-    ${openCampaigns().length ? `<label>Campagne concernée
-      <select id="exp-campaign" style="width:100%;padding:12px;border-radius:12px;border:0;font-size:16px;background:#f2f2f7;color:#142b45;min-height:46px">
-        ${openCampaigns().map(c => `<option value="${esc(c.id)}" ${activeCampaign() && String(activeCampaign().id) === String(c.id) ? 'selected' : ''}>${esc(c.name || campaignLabel(c))} · ${c.status === 'active' ? 'en cours' : 'séparée'}</option>`).join('')}
-      </select>
-    </label>` : ''}
     <button class="btn primary full" data-act="expensesave" style="margin-top:14px;padding:15px;font-size:16px">Enregistrer la dépense</button>
   `);
 }
@@ -5030,13 +5033,12 @@ function saveExpense() {
     const day = document.getElementById('exp-date').value || localDay(new Date().toISOString());
     const [y, m, d] = day.split('-').map(Number), now = new Date();
     const date = (localDay(now.toISOString()) === day) ? now : new Date(y, m - 1, d, 12, 0, 0);
-    const selectedId = document.getElementById('exp-campaign')?.value || (activeCampaign() && activeCampaign().id) || '';
-    const c = openCampaigns().find(x => String(x.id) === String(selectedId)) || null;
+    const c = activeCampaign();
     expensesList().push({ id: uid(), date: date.toISOString(), amount, category: document.getElementById('exp-cat').value || 'Autre', note: document.getElementById('exp-note').value.trim(), campaignId: c ? c.id : '' });
     saveDB();
     closeModal();
     render();
-    toast(c ? '✅ Dépense affectée à ' + (c.name || campaignLabel(c)) : '✅ Dépense enregistrée (aucune campagne sélectionnée)');
+    toast(c ? '✅ Dépense enregistrée · déduite du bénéfice à la fin de la campagne' : '✅ Dépense enregistrée (aucune campagne en cours)');
 }
 /* ---------- Bilan PDF ---------- */
 function pdfText(t) {
@@ -7371,8 +7373,7 @@ document.addEventListener('click', e => {
         const act = el.dataset.act;
         const id = el.dataset.id;
         if (isCloudEmployee()) {
-            const requiredPermission = cloudPermissionForAction(act);
-            if (requiredPermission && !hasCloudPermission(requiredPermission)) {
+            if (!cloudActionAllowed(act)) {
                 toast('🔒 Autorisation refusée. Contacte le propriétaire.');
                 return;
             }
@@ -8095,53 +8096,64 @@ else {
         if (!user_id || !permissions || typeof permissions !== 'object') throw new Error('Autorisations invalides.');
         return await callFunction(MM_AUTH_URL, { action: 'save_permissions', user_id, permissions });
     };
+    /* Copie de sécurité des modifications non envoyées, gardée dans IndexedDB (3 dernières). */
+    async function keepUnsyncedCopy() {
+        try {
+            const store = await idbOpen();
+            const key = 'unsynced_' + new Date().toISOString().replace(/[:.]/g, '-');
+            await new Promise((resolve, reject) => {
+                const tx = store.transaction('kv', 'readwrite'); const os = tx.objectStore('kv');
+                os.put(JSON.stringify(db), key);
+                const kr = os.getAllKeys();
+                kr.onsuccess = () => { const old = (kr.result || []).filter(k => String(k).startsWith('unsynced_')).sort(); while (old.length > 3) os.delete(old.shift()); };
+                tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+            });
+            return true;
+        } catch (e) { console.warn('Copie non synchronisée impossible', e); return false; }
+    }
+    function endCloudSession() {
+        if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+        if (sessionCheckTimer) clearInterval(sessionCheckTimer);
+        if (cloudPollTimer) clearInterval(cloudPollTimer);
+        sessionCheckTimer = null;
+        cloudPollTimer = null;
+        clearSession();
+        /* Le suivi « modifications en attente » appartient à la session qui se ferme : on repart de zéro,
+           sinon le compte suivant hérite d'un blocage et ne reçoit plus jamais les données des autres appareils. */
+        syncDirty = false; syncPaused = false; syncPauseReason = ''; syncBusy = false;
+        try { localStorage.removeItem(DIRTY_KEY); localStorage.removeItem(VERSION_KEY); localStorage.removeItem(INIT_KEY); } catch (e) { }
+        document.body.classList.remove('mm-cloud-authenticated');
+        cloudPermissions = {};
+        appRole = 'guest';
+        appUser = { name: '', role: 'guest', key: '' };
+        currentTab = 'sell';
+        applyRole();
+        try { closeModal(); } catch (e) { }
+        try { document.getElementById('credit-confirm')?.remove(); } catch (e) { }
+        if (loginLayer) { loginLayer.remove(); loginLayer = null; }
+        showLogin('Session fermée. Connecte-toi avec un autre compte.');
+    }
     window.MonMaquisCloudLogout = async function () {
         try {
-            // Avant de changer de compte sur le même appareil, terminer l'envoi
-            // des modifications du compte courant. Sinon le compte suivant peut
-            // récupérer un indicateur DIRTY appartenant à la session précédente.
             if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
-            if (syncDirty && session && navigator.onLine && !syncPaused) {
+            /* 1) On tente d'abord d'envoyer ce qui reste (12 s au plus). */
+            if (session && navigator.onLine && !syncPaused && syncDirty) {
                 const waitUntil = Date.now() + 12000;
-                while (syncBusy && Date.now() < waitUntil) {
-                    await new Promise(resolve => setTimeout(resolve, 150));
-                }
-                if (syncBusy) {
-                    toast('Synchronisation encore en cours. Patiente avant de changer de compte.');
-                    return;
-                }
-                await pushSnapshot();
-                if (syncDirty || syncPaused) {
-                    // La déconnexion volontaire ne doit jamais être bloquée par
-                    // un état de synchronisation en pause. Les données restent
-                    // dans le stockage local et le marqueur DIRTY est conservé
-                    // pour permettre une vérification lors de la prochaine connexion.
-                    toast('⚠️ Session fermée. Certaines modifications restent conservées sur cet appareil et devront être synchronisées après vérification.');
-                }
+                while (syncBusy && Date.now() < waitUntil) await new Promise(r => setTimeout(r, 150));
+                if (!syncBusy) await pushSnapshot();
             }
-            if (syncDirty && (!navigator.onLine || syncPaused)) {
-                // Autoriser le changement de compte même hors ligne ou en pause.
-                // Ne pas effacer DIRTY_KEY : les modifications non confirmées
-                // doivent rester signalées et ne jamais être déclarées synchronisées.
-                toast('⚠️ Déconnexion autorisée. Des modifications restent en attente sur cet appareil ; elles ne sont pas perdues.');
+            /* 2) La déconnexion n'est JAMAIS bloquée. S'il reste des modifications non envoyées, on demande
+               confirmation et on en garde une copie de sécurité sur l'appareil. */
+            if (syncDirty && !businessUnchanged()) {
+                const ok = confirm('Des modifications de cet appareil n’ont pas pu être envoyées au serveur.\n\nOK : se déconnecter quand même (une copie de sécurité est gardée sur cet appareil).\nAnnuler : rester connecté.');
+                if (!ok) return;
+                await keepUnsyncedCopy();
             }
-            if (sessionCheckTimer) clearInterval(sessionCheckTimer);
-            if (cloudPollTimer) clearInterval(cloudPollTimer);
-            sessionCheckTimer = null;
-            cloudPollTimer = null;
-            syncPaused = true;
-            clearSession();
-            document.body.classList.remove('mm-cloud-authenticated');
-            cloudPermissions = {};
-            appRole = 'guest';
-            appUser = { name: '', role: 'guest', key: '' };
-            currentTab = 'sell';
-            applyRole();
-            try { closeModal(); } catch (e) { }
-            if (loginLayer) { loginLayer.remove(); loginLayer = null; }
-            showLogin('Session Supabase fermée. Connecte-toi avec un autre compte.');
+            endCloudSession();
         } catch (e) {
-            toast('Impossible de fermer la session Supabase : ' + (e.message || 'erreur'));
+            /* Même en cas d'erreur inattendue, l'utilisateur doit pouvoir sortir de son compte. */
+            console.warn('Déconnexion', e);
+            try { endCloudSession(); } catch (x) { toast('Impossible de fermer la session : ' + (e.message || 'erreur')); }
         }
     };
     function normalizeCloudData(value) {
@@ -8194,7 +8206,7 @@ else {
         if (sessionCheckBusy || !session || !navigator.onLine) return;
         sessionCheckBusy = true;
         try {
-            await callFunction(MM_SYNC_URL, { action: 'session_check' });
+            applyServerPermissions(await callFunction(MM_SYNC_URL, { action: 'session_check' }));
         } catch (e) {
             if (e.code !== 'ACCOUNT_DISABLED' && e.status !== 401) console.warn('Mon Maquis session check:', e);
         } finally {
@@ -8212,6 +8224,8 @@ else {
     // Supabase Realtime polling : récupère les changements des autres appareils
     // sans recharger la page et sans toucher à la session utilisateur.
     async function pollCloudChanges() {
+        if (document.visibilityState === 'hidden') return;
+        if (syncDirty) clearFalseDirty();
         if (cloudPollBusy || !session || !navigator.onLine || syncPaused || syncDirty || syncBusy) return;
         // Ne pas remplacer les données pendant qu'un formulaire/modal est ouvert.
         const modal = document.getElementById('modal');
@@ -8219,6 +8233,7 @@ else {
         cloudPollBusy = true;
         try {
             const remote = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
+            applyServerPermissions(remote);
             const remoteVersion = Number(remote.version || 0);
             if (remote.data === null || remote.data === undefined || remoteVersion <= cloudVersion) return;
             // Si une modification locale est apparue pendant la requête, ne rien écraser.
@@ -8234,6 +8249,7 @@ else {
             } catch (e) { console.warn('Mon Maquis cache cloud:', e); }
             await idbSave();
             refreshDerived();
+            rememberSynced();
             render();
             try { renderTopbar(); } catch (e) {}
             window.dispatchEvent(new CustomEvent('monmaquis-sync-status', { detail: { status: 'synced', version: cloudVersion, remote: true } }));
@@ -8247,13 +8263,33 @@ else {
     function startCloudRealtimePolling() {
         if (cloudPollTimer) clearInterval(cloudPollTimer);
         // Vérification toutes les 3 secondes : latence habituelle de quelques secondes.
-        cloudPollTimer = setInterval(pollCloudChanges, 3000);
+        cloudPollTimer = setInterval(pollCloudChanges, 4000);
         setTimeout(pollCloudChanges, 500);
     }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') pollCloudChanges();
     });
 
+    const ROLE_DEFAULT_PERMS = {
+        manager: ['sales.create','sales.view','sales.cancel','credits.view','credits.collect','credits.edit','products.view','products.create','products.edit','products.delete','stock.manage','losses.manage','expenses.view','expenses.manage','cash.view','cash.manage','profits.view','reports.view'],
+        cashier: ['sales.create','sales.view','credits.view','credits.collect','products.view','stock.manage']
+    };
+    function defaultPermsFor(role) { const o = {}; (ROLE_DEFAULT_PERMS[role] || []).forEach(k => o[k] = true); return o; }
+    /* Le serveur peut renvoyer les autorisations dans la connexion ou dans un contrôle de session : on les applique tout de suite,
+       sans attendre que l'employé se reconnecte. */
+    function applyServerPermissions(resp) {
+        try {
+            if (!resp || !session || !session.user || session.user.role === 'owner') return;
+            const perms = (resp.permissions && typeof resp.permissions === 'object') ? resp.permissions : (resp.user && resp.user.permissions && typeof resp.user.permissions === 'object' ? resp.user.permissions : null);
+            if (!perms) return;
+            if (JSON.stringify(perms) === JSON.stringify(cloudPermissions)) return;
+            cloudPermissions = Object.assign({}, perms);
+            session.user.permissions = Object.assign({}, perms);
+            storeSession(session);
+            applyRole();
+            toast('🔑 Tes autorisations ont été mises à jour.');
+        } catch (e) { console.warn('Autorisations', e); }
+    }
     function finishLogin() {
         var _a;
         startCloudAccountChecks();
@@ -8265,7 +8301,7 @@ else {
         const u = session.user || {};
         const role = ['owner', 'manager', 'cashier'].includes(u.role) ? u.role : 'cashier';
         appRole = role;
-        cloudPermissions = role === 'owner' ? {} : (u.permissions && typeof u.permissions === 'object' ? Object.assign({}, u.permissions) : {});
+        cloudPermissions = role === 'owner' ? {} : (u.permissions && typeof u.permissions === 'object' ? Object.assign({}, u.permissions) : defaultPermsFor(role));
         appUser = { name: u.username || 'Utilisateur', role, key: 'cloud' };
         document.body.classList.add('mm-cloud-authenticated');
         applyRole();
@@ -8299,12 +8335,26 @@ else {
         }
         return JSON.stringify(stableSyncValue(copy));
     }
+    let lastSyncedCmp = '';
+    function rememberSynced() { try { lastSyncedCmp = comparableBusinessData(db); } catch (e) { lastSyncedCmp = ''; } }
+    function businessUnchanged() { try { return !!lastSyncedCmp && comparableBusinessData(db) === lastSyncedCmp; } catch (e) { return false; } }
+    function clearFalseDirty() {
+        /* Les enregistrements qui ne changent aucune donnée métier (horodatage, copies locales…) ne comptent pas. */
+        if (syncDirty && businessUnchanged()) {
+            syncDirty = false;
+            try { localStorage.removeItem(DIRTY_KEY); } catch (e) { }
+            return true;
+        }
+        return false;
+    }
     function sameBusinessData(localData, cloudData) {
         try { return comparableBusinessData(localData) === comparableBusinessData(cloudData); }
         catch (e) { return false; }
     }
     async function afterLogin() {
+        syncPaused = false; syncPauseReason = '';
         const d = await callFunction(MM_SYNC_URL, { action: 'sync_get' });
+        applyServerPermissions(d);
         cloudVersion = Number(d.version || 0);
 
         // Première initialisation uniquement si le serveur ne possède encore aucune copie.
@@ -8408,6 +8458,7 @@ else {
             localStorage.setItem(INIT_KEY, '1');
             localStorage.removeItem(DIRTY_KEY);
         } catch (e) { }
+        rememberSynced();
         finishLogin();
         render();
         toast('✅ Données synchronisées');
@@ -8415,6 +8466,7 @@ else {
     async function pushSnapshot() {
         if (syncBusy || syncPaused || !session || !navigator.onLine || !syncDirty)
             return;
+        if (clearFalseDirty()) return;
         syncBusy = true;
         const sendingSeq = syncChangeSeq;
         try {
@@ -8423,6 +8475,7 @@ else {
             syncPaused = false;
             syncPauseReason = '';
             syncDirty = syncChangeSeq !== sendingSeq;
+            if (!syncDirty) rememberSynced();
             try {
                 localStorage.setItem(VERSION_KEY, String(cloudVersion));
                 localStorage.setItem(INIT_KEY, '1');
@@ -8441,6 +8494,11 @@ else {
             }
             else if (e.status === 401) {
                 toast('Session expirée. Reconnecte-toi pour synchroniser.');
+            }
+            else if (e.status === 403) {
+                syncPauseReason = 'Ce compte n’a pas l’autorisation d’envoyer des modifications au serveur.';
+                toast('🔒 ' + syncPauseReason);
+                console.warn('Mon Maquis sync 403:', e);
             }
             else {
                 // Les données restent enregistrées localement et seront retentées au retour du réseau.
